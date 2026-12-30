@@ -17,7 +17,7 @@ import sys
 
 WILLI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # in the C alone: the root, the time, what the 68000's search has only in its present form, tests' builds
-C_ONLY = "ASP CORRW RFL PRN RFH GVD GVU SHOW CLK TBN TBL TBE TBC TBD TBS TBK TBH TBF TBX TBM".split()
+C_ONLY = "ASP CORRW RFL PRN RFH GVD GVU SHOW CLK TBN TBL TBE TBC TBD TBS TBK TBH TBF TBX TBM GC GCD GCU GCN GCL GCW".split()
 # the 68000's search is written for these values; search_layout_ok() in c/search.c asks for them
 FORM = {"FUT3": "!T_FUT3", "LMPG": "T_LMPG <= 4", "NULLM": "!T_NULLM", "LMRQ": "T_LMRQ == 1", "CORR": "!T_CORR", "ROOT": "!T_ROOT", "IIR": "!T_IIR", "BADC": "!T_BADC"}
 

@@ -13,8 +13,20 @@ void net_prepare(const Board *b);   /* before a search from b */
 int net_applies(const Board *b);    /* 0: a position that keeps the hand-set evaluation */
 int bare_pawns(const Board *b, int v); /* the hand-set evaluation v, halved with pawns against a king alone */
 /* the values of positions evaluated not long ago (net.c) */
-#define NET_MEMO 2048               /* places of 8 bytes; 0x3ff8 in m68k/gen/net000.py is the mask of their offsets */
-typedef struct { u32 key; short value, free; } NetMemo;
+#ifndef NET_MEMO
+#define NET_MEMO 6144               /* places of 6 bytes on the 68000, 36 KB: m68k/gen/native000.py memo_place() */
+#endif
+#if NET_MEMO != 6144 && defined(ASM68K)
+#error "m68k/gen/net000.py and native000.py have the offsets of 6,144 places written in"
+#endif
+/* The place of a position, by its lower key: bits 1 to 12, but for the quarter of the positions without the bits 13 and 14, which have the last third
+ * for themselves, by bits 1 to 11. Any other size is a power of two. */
+#if NET_MEMO == 6144
+#define NET_MEMO_AT(key) ((key) & 0x6000 ? (key) >> 1 & 4095 : 4096 + ((key) >> 1 & 2047))
+#else
+#define NET_MEMO_AT(key) ((key) >> 1 & (NET_MEMO - 1))
+#endif
+typedef struct { u32 key; short value; } NetMemo;
 extern NetMemo net_memo[NET_MEMO];
 /* With 96 sums: 32 bytes of the network's rows, their last 32 weights, and 16 products; four of them to a row of 256 bytes (net.c, net_more[]). */
 typedef struct { u32 row[8]; short product[16]; } NetMore;

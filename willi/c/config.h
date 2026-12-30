@@ -117,6 +117,13 @@
 #define WILLI_NET 1
 #endif
 /*
+ * WILLI_GAME_CLOCK 1: with the time bank, a decided game gets a quarter of the level and every other one more than the
+ *                 level (search.c, "The clock by the state of the game"). On in the A500's program (amiga/build.py), off elsewhere.
+ */
+#ifndef WILLI_GAME_CLOCK
+#define WILLI_GAME_CLOCK 0
+#endif
+/*
  * WILLI_LATE_SUMS 1: a program that always plays with the network. The hand-set evaluation is then asked only for kings
  *                 and pawns or against a king alone, so its material and piece-square sums are counted when it is asked
  *                 (hand_sums()) and not carried through every move. make_move() keeps the place of the next undo record

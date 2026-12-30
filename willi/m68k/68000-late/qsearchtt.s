@@ -168,8 +168,16 @@ Lqc_p1:
 Lqc_miss:
 	clrl 1554(a7)
 	movw 2(a7),d1
-	andw #0x3ff8,d1
+	movw d1,d0
+	andw #0x1ffe,d1
+	andw #0x6000,d0
+	jne Lqc_mp
+	andw #0x0ffe,d1
+	addw #0x2000,d1
+Lqc_mp:
 	lea _net_memo,a0
+	addw d1,a0
+	addw d1,d1
 	addw d1,a0
 	cmpl (a0)+,d3
 	jne Lqc_net
@@ -189,8 +197,8 @@ Lqc_stand:
 Lqc_net:
 	movb 1675(a4),-(a7)
 	movw (a7)+,d1
-	andw #0x3f00,d1
-	cmpw #0x3f00,d1
+	andw #0x1f00,d1
+	cmpw #0x1f00,d1
 	jeq Lqc_full
 	lea _net_ring,a1
 	addw d1,a1

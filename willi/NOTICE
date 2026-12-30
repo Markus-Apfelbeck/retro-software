@@ -60,6 +60,13 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
    another program is among them. The network was tested against other chess programs. Its design
    and its code (c/net.c, m68k/gen/net000.py) are the project's own.
 
+   The network in this tree is a further one and not released. It goes on from the network described
+   above: only its first layer and the starts of its sums were taught again, on 13.7 million
+   positions. 12.4 million are from games of the project's engines Simon and Willi against
+   themselves, 1.3 million are boards that Willi's own search met; in the teaching each kind made
+   up half. Stockfish 19 scored them, 5,000 nodes each, again as a separate program; for the
+   positions from games the game's result counted for a fifth. The output is that of the network above.
+
    The networks of the earlier releases, Willi IV NN64 (2026.10) and Willi IV.1 NN64 (2026.11), are
    described in the NOTICE of their releases' tags.
 

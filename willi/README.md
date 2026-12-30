@@ -214,7 +214,8 @@ light scored **+96.8 Elo [+92.4, +101.3]** against Willi II.2 light (20,000 game
 the version before in games between the two; they are not rating gains against other programs, which
 only games against them can show.
 
-**The network.** Willi V evaluates with a small network (`c/net.c`; the weights in `c/net_weights.h`). Its
+**The network.** Willi V evaluates with a small network (`c/net.c`; the weights in `c/net_weights.h`). This section describes the network
+of 2027 RC1; the weights in this tree are a further one, taught on from it and not released (`NOTICE`, section 6). Its
 inputs are the 768 pairs of a man and a square. For each side it keeps 96 sums, which change by one row of the table for
 each man that moves; each sum is clipped, squared and weighted, and the total is the value. The sums are bytes, four in a long
 word, so a 68000 without a fast multiplication updates them with additions, and it takes the products from a table. Some units
@@ -311,7 +312,9 @@ test harness reads without reading the screen.
 
 **The time a move.** From 2027 RC1 the seconds a move are an average, no longer the most for every move; `average off` brings the
 old rule back, and the menu names the rule beside the level. The rule: (1) the engine's searches in a game together never take
-more than the level times their number; the account starts empty and is never overdrawn. (2) No single move takes more than
+more than the level times their number; the account starts empty and is never overdrawn. **In this tree, not yet released,** a decided game gets less: after two
+searches in a row that find the engine 5 pawns or more behind, or 7 or more ahead, a move gets a quarter of the level, and every other move
+1.12 times the level. So the average holds over many games, and that of a single game may reach 1.12 times the level, 16.8 s at 15 s a move. (2) No single move takes more than
 1.14 times the level, 17.1 s at 15 s a move, whatever has been saved. (3) Only searches on the engine's own time
 count. A move from the book is no move of this account, and neither is an answer that was searched on the player's time, which gets
 at most the level: both save nothing. Time is saved where only one move is legal and where the choice has been steady, and goes to the moves whose choice has
@@ -389,7 +392,7 @@ takes some even when it is empty:
 a game, typed and by clicks, on the host and on m68k-run's 68000 model; `build.sh` runs both.
 
 **The disks.** `amiga/images/calcsim-chess-a500-2027-rc1.adf`, CalcSim Chess Amiga 2027 RC1, engine Willi V NNUE 96, is the disk
-this tree builds, byte for byte. `amiga/images/calcsim-chess-a500-2026.11.adf` is 2026.11, engine Willi IV.1 NN64. `amiga/images/calcsim-chess-a500-2026.10.adf` is 2026.10, engine Willi IV NN64, the first with the network. `amiga/images/calcsim-chess-a500-2026.9.adf` is 2026.9, the first with a drawn board. `amiga/images/calcsim-chess-a500-2026.7-r2.adf` is 2026.7
+that the tree of its tag builds, byte for byte. This tree builds a test disk of the version in the making (`CHANGELOG.md`), which is not among the images. `amiga/images/calcsim-chess-a500-2026.11.adf` is 2026.11, engine Willi IV.1 NN64. `amiga/images/calcsim-chess-a500-2026.10.adf` is 2026.10, engine Willi IV NN64, the first with the network. `amiga/images/calcsim-chess-a500-2026.9.adf` is 2026.9, the first with a drawn board. `amiga/images/calcsim-chess-a500-2026.7-r2.adf` is 2026.7
 revision 2. The engine of both is Willi II.4 light, the search of
 `amiga/images/calcsim-chess-a500-2026.7.adf`, 2026.7 (bench 4 ef66c9a5, benchnodes 5000 fc019942); the revision changes the program's text and its return
 code (`CHANGELOG.md`). `amiga/images/calcsim-chess-a500-2026.8.adf` was the build image of the tree of

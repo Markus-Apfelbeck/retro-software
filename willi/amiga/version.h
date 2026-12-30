@@ -6,7 +6,7 @@
  */
 #ifndef WILLI_AMIGA_VERSION_H
 #define WILLI_AMIGA_VERSION_H
-#define RELEASE "2027 RC1"
+#define RELEASE "next test"
 #define ENGINE "Willi V NNUE 96"
 /* Both stand in the program once, in room of a fixed size (a500.c): another name changes these bytes and moves nothing. */
 #define RELEASE_ROOM 12

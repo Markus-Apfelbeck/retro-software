@@ -135,7 +135,7 @@ Lse_ck:
 	jra Lse_probe
 Lse:
 	moveml #<a5,a6,d4,d5,d6,d7>,-(a7)
-	lea -4336(a7),a7
+	lea -4340(a7),a7
 	lea 16(a6),a6
 	addql #1,d7
 	movl d0,d4
@@ -167,10 +167,10 @@ Lse_mat:
 Lse_nm:
 	cmpw #124,d7
 	jge Lse_leaf
-	lea 3312(a7),a0
-	movl a0,68(a7)
-	clrl 156(a7)
+	lea 3316(a7),a0
+	movl a0,72(a7)
 	clrl 160(a7)
+	clrl 164(a7)
 	tstw 28(a7)
 	jne Lse_ck
 Lse_probe:
@@ -181,7 +181,7 @@ Lse_probe:
 	addl d0,a0
 	addl d0,d0
 	addl d0,a0
-	movl a0,60(a7)
+	movl a0,64(a7)
 	movl 1576(a4),d0
 	cmpl (a0),d0
 	jeq Lse_p0
@@ -192,7 +192,7 @@ Lse_p1:
 	tstb 4(a0)
 	jne Lse_hit
 Lse_miss:
-	clrl 40(a7)
+	clrl 44(a7)
 	tstw 28(a7)
 	jne Lse_nostat
 	jbsr _net_eval_68k_r
@@ -205,7 +205,7 @@ Lse_p0:
 Lse_hit:
 	movl #0x1fffff,d0
 	andl 4(a0),d0
-	movl d0,40(a7)
+	movl d0,44(a7)
 	movw 8(a0),d0
 	cmpw #29000,d0
 	jlt Lse_h1
@@ -229,7 +229,7 @@ Lse_h2:
 	cmpw d4,d0
 	jgt Lse_shal
 Lse_tcut:
-	movl 40(a7),8(a6)
+	movl 44(a7),8(a6)
 	extl d0
 	jra Lse_ret
 Lse_tlow:
@@ -395,7 +395,7 @@ Lse_ver:
 	movw #1,8(a7)
 	jra Lse_picker
 Lse_nfail:
-	movl 24(a6),156(a7)
+	movl 24(a6),160(a7)
 	cmpw #-29000,d0
 	jgt Lse_picker
 	tstw 6(a7)
@@ -458,8 +458,16 @@ Lse_nostat:
 Lse_picker:
 	movw 30(a7),0(a7)
 	movl #-32000,d5
-	movl 40(a7),d0
-	movl d0,44(a7)
+	movl 44(a7),d0
+	movl d0,48(a7)
+	moveq #-5,d1
+	addw 1042(a4),d1
+	addw 1046(a4),d1
+	tstw 1590(a4)
+	jne Lse_pi1
+	moveq #0,d1
+Lse_pi1:
+	movw d1,40(a7)
 	movl -4(a6),d1
 	jeq Lse_nocm
 	andw #0x3f80,d1
@@ -474,49 +482,49 @@ Lse_picker:
 	lea _countermove,a0
 	movl 0(a0,d2.w),d1
 Lse_nocm:
-	movl d1,56(a7)
+	movl d1,60(a7)
 	tstw 28(a7)
 	jne Lse_evade
 	tstl d0
 	jeq Lse_caps
-	movl 44(a7),-(a7)
+	movl 48(a7),-(a7)
 	movl #_no_check,-(a7)
 	movl a4,-(a7)
 	jbsr _pseudo_legal_68k
 	lea 12(a7),a7
 	tstl d0
 	jeq Lse_nott
-	movl 44(a7),d0
+	movl 48(a7),d0
 	jbsr _legal_not_in_check_68k_r
 	tstl d0
 	jeq Lse_nott
-	movl #Lse_caps,72(a7)
-	movl 44(a7),d0
+	movl #Lse_caps,76(a7)
+	movl 48(a7),d0
 	movl d0,d1
 	andl #0x3c000,d1
 	jne Lse_ttc
-	movl 68(a7),a0
+	movl 72(a7),a0
 	movl d0,(a0)+
-	movl a0,68(a7)
+	movl a0,72(a7)
 Lse_ttc:
 	jra Lse_move
 Lse_nott:
-	clrl 44(a7)
+	clrl 48(a7)
 Lse_caps:
-	lea 240(a7),a0
-	lea 1264(a7),a1
+	lea 244(a7),a0
+	lea 1268(a7),a1
 	moveq #0x7e,d0
 	jbsr _gen_captures_keys_68k_r
-	clrl 76(a7)
 	clrl 80(a7)
+	clrl 84(a7)
 	movw d0,18(a7)
 	subqw #1,d0
 	movw d0,38(a7)
-	movl #Lse_cap,72(a7)
+	movl #Lse_cap,76(a7)
 Lse_cap:
 	subqw #1,18(a7)
 	jcs Lse_k1
-	lea 1264(a7),a0
+	lea 1268(a7),a0
 	movw 38(a7),d1
 	movw (a0)+,d0
 	movl a0,a1
@@ -534,9 +542,9 @@ Lse_ca3:
 	movl a1,d1
 	subl a7,d1
 	addl d1,d1
-	lea -2288(a7),a0
+	lea -2292(a7),a0
 	movl 0(a0,d1),a5
-	cmpl 44(a7),a5
+	cmpl 48(a7),a5
 	jeq Lse_cap
 	subw #17,d0
 	jlt Lse_cprom
@@ -563,10 +571,10 @@ Lse_ca3:
 Lse_cs1:
 	tstl d0
 	jne Lse_cl
-	lea 2288(a7),a0
-	movl 76(a7),d0
+	lea 2292(a7),a0
+	movl 80(a7),d0
 	movl a5,0(a0,d0)
-	addql #4,76(a7)
+	addql #4,80(a7)
 	jra Lse_cap
 Lse_cl:
 	movl a5,d0
@@ -581,7 +589,7 @@ Lse_cprom:
 	jeq Lse_cl
 	movw 38(a7),d1
 	moveq #8,d2
-	lea 1264(a7),a0
+	lea 1268(a7),a0
 Lse_cp1:
 	cmpw (a0)+,d2
 	dbeq d1,Lse_cp1
@@ -602,38 +610,8 @@ Lse_k1:
 	movl d0,d1
 	andl #0x3c000,d1
 	jne Lse_k1n
-	cmpl 44(a7),d0
-	jeq Lse_k1n
-	movl d0,48(a7)
-	movl 48(a7),-(a7)
-	movl #_no_check,-(a7)
-	movl a4,-(a7)
-	jbsr _pseudo_legal_68k
-	lea 12(a7),a7
-	tstl d0
-	jeq Lse_k1n
-	movl 48(a7),d0
-	jbsr _legal_not_in_check_68k_r
-	tstl d0
-	jeq Lse_k1n
-	movl #Lse_k2,72(a7)
-	movl 48(a7),d0
-	movl 68(a7),a0
-	movl d0,(a0)+
-	movl a0,68(a7)
-	jra Lse_move
-Lse_k1n:
-	clrl 48(a7)
-Lse_k2:
-	movl 4(a6),d0
-	jeq Lse_k2n
-	movl d0,d1
-	andl #0x3c000,d1
-	jne Lse_k2n
-	cmpl 44(a7),d0
-	jeq Lse_k2n
 	cmpl 48(a7),d0
-	jeq Lse_k2n
+	jeq Lse_k1n
 	movl d0,52(a7)
 	movl 52(a7),-(a7)
 	movl #_no_check,-(a7)
@@ -641,31 +619,29 @@ Lse_k2:
 	jbsr _pseudo_legal_68k
 	lea 12(a7),a7
 	tstl d0
-	jeq Lse_k2n
+	jeq Lse_k1n
 	movl 52(a7),d0
 	jbsr _legal_not_in_check_68k_r
 	tstl d0
-	jeq Lse_k2n
-	movl #Lse_k3,72(a7)
+	jeq Lse_k1n
+	movl #Lse_k2,76(a7)
 	movl 52(a7),d0
-	movl 68(a7),a0
+	movl 72(a7),a0
 	movl d0,(a0)+
-	movl a0,68(a7)
+	movl a0,72(a7)
 	jra Lse_move
-Lse_k2n:
+Lse_k1n:
 	clrl 52(a7)
-Lse_k3:
-	movl 56(a7),d0
-	jeq Lse_k3n
+Lse_k2:
+	movl 4(a6),d0
+	jeq Lse_k2n
 	movl d0,d1
 	andl #0x3c000,d1
-	jne Lse_k3n
-	cmpl 44(a7),d0
-	jeq Lse_k3n
+	jne Lse_k2n
 	cmpl 48(a7),d0
-	jeq Lse_k3n
+	jeq Lse_k2n
 	cmpl 52(a7),d0
-	jeq Lse_k3n
+	jeq Lse_k2n
 	movl d0,56(a7)
 	movl 56(a7),-(a7)
 	movl #_no_check,-(a7)
@@ -673,21 +649,53 @@ Lse_k3:
 	jbsr _pseudo_legal_68k
 	lea 12(a7),a7
 	tstl d0
-	jeq Lse_k3n
+	jeq Lse_k2n
 	movl 56(a7),d0
 	jbsr _legal_not_in_check_68k_r
 	tstl d0
-	jeq Lse_k3n
-	movl #Lse_quiets,72(a7)
+	jeq Lse_k2n
+	movl #Lse_k3,76(a7)
 	movl 56(a7),d0
-	movl 68(a7),a0
+	movl 72(a7),a0
 	movl d0,(a0)+
-	movl a0,68(a7)
+	movl a0,72(a7)
+	jra Lse_move
+Lse_k2n:
+	clrl 56(a7)
+Lse_k3:
+	movl 60(a7),d0
+	jeq Lse_k3n
+	movl d0,d1
+	andl #0x3c000,d1
+	jne Lse_k3n
+	cmpl 48(a7),d0
+	jeq Lse_k3n
+	cmpl 52(a7),d0
+	jeq Lse_k3n
+	cmpl 56(a7),d0
+	jeq Lse_k3n
+	movl d0,60(a7)
+	movl 60(a7),-(a7)
+	movl #_no_check,-(a7)
+	movl a4,-(a7)
+	jbsr _pseudo_legal_68k
+	lea 12(a7),a7
+	tstl d0
+	jeq Lse_k3n
+	movl 60(a7),d0
+	jbsr _legal_not_in_check_68k_r
+	tstl d0
+	jeq Lse_k3n
+	movl #Lse_quiets,76(a7)
+	movl 60(a7),d0
+	movl 72(a7),a0
+	movl d0,(a0)+
+	movl a0,72(a7)
 	jra Lse_move
 Lse_k3n:
-	clrl 56(a7)
+	clrl 60(a7)
 Lse_quiets:
-	pea 164(a7)
+	pea 168(a7)
 	movl a4,-(a7)
 	jbsr _check_info_68k
 	addql #8,a7
@@ -709,42 +717,42 @@ Lse_q3:
 	jle Lse_all
 	tstw 0(a7)
 	jeq Lse_one
-	pea 88(a7)
-	pea 244(a7)
-	pea 172(a7)
+	pea 92(a7)
+	pea 248(a7)
+	pea 176(a7)
 	movl a4,-(a7)
 	jbsr _gen_undropped
 	lea 16(a7),a7
 	movl d0,d2
 	movl #_history,-(a7)
-	pea 84(a7)
-	pea 3316(a7)
-	pea 56(a7)
+	pea 88(a7)
+	pea 3320(a7)
+	pea 60(a7)
 	movl d2,-(a7)
-	pea 1284(a7)
-	pea 264(a7)
+	pea 1288(a7)
+	pea 268(a7)
 	movl a4,-(a7)
 	jbsr _pick_quiets_68k
 	lea 32(a7),a7
 	movw d0,18(a7)
 	subqw #1,d0
 	movw d0,38(a7)
-	lea 240(a7),a5
+	lea 244(a7),a5
 Lse_rest:
-	movl #Lse_kept,72(a7)
+	movl #Lse_kept,76(a7)
 Lse_kept:
 	subqw #1,18(a7)
 	jcs Lse_bad
 	jbsr Lse_pick
-	movl 68(a7),a0
+	movl 72(a7),a0
 	movl d0,(a0)+
-	movl a0,68(a7)
+	movl a0,72(a7)
 	jra Lse_move
 Lse_one:
 	movl #_history,-(a7)
-	pea 48(a7)
-	pea 248(a7)
-	pea 176(a7)
+	pea 52(a7)
+	pea 252(a7)
+	pea 180(a7)
 	movl a4,-(a7)
 	jbsr _gen_quiets_68k
 	lea 20(a7),a7
@@ -753,33 +761,33 @@ Lse_one:
 	movw d0,18(a7)
 	subqw #1,d0
 	movw d0,38(a7)
-	lea 240(a7),a5
+	lea 244(a7),a5
 Lse_g1:
-	movl #Lse_drop,72(a7)
+	movl #Lse_drop,76(a7)
 	subqw #1,18(a7)
 	jcs Lse_bad
 	jbsr Lse_pick
-	movl 68(a7),a0
+	movl 72(a7),a0
 	movl d0,(a0)+
-	movl a0,68(a7)
+	movl a0,72(a7)
 	jra Lse_move
 Lse_drop:
-	tstl 160(a7)
+	tstl 164(a7)
 	jne Lse_thd
-	pea 92(a7)
+	pea 96(a7)
 	movl 896(a4),-(a7)
 	movl a4,-(a7)
 	jbsr _pieces_en_prise_68k
 	lea 12(a7),a7
-	movl d0,88(a7)
-	addql #1,160(a7)
+	movl d0,92(a7)
+	addql #1,164(a7)
 Lse_thd:
 	moveq #0,d2
 	lea 1024(a5),a2
 	movw 38(a7),d2
 	addqw #1,d2
 	movl #0,-(a7)
-	pea 92(a7)
+	pea 96(a7)
 	movl d2,-(a7)
 	movl a2,-(a7)
 	movl a5,-(a7)
@@ -792,9 +800,9 @@ Lse_thd:
 	jra Lse_rest
 Lse_all:
 	movl #_history,-(a7)
-	pea 48(a7)
-	pea 248(a7)
-	pea 176(a7)
+	pea 52(a7)
+	pea 252(a7)
+	pea 180(a7)
 	movl a4,-(a7)
 	jbsr _gen_quiets_68k
 	lea 20(a7),a7
@@ -803,7 +811,7 @@ Lse_all:
 	movw d0,18(a7)
 	subqw #1,d0
 	movw d0,38(a7)
-	lea 240(a7),a5
+	lea 244(a7),a5
 Lse_g2:
 	clrw 26(a7)
 	movw #32767,d0
@@ -824,7 +832,7 @@ Lse_a2:
 	lslw #6,d0
 	movl _search_lmr,a0
 	addw d0,a0
-	movl a0,84(a7)
+	movl a0,88(a7)
 	cmpw #4,d6
 	jgt Lse_a3
 	jra Lse_a4
@@ -842,9 +850,9 @@ Lse_a3:
 	movw #32767,14(a7)
 	addw d0,36(a7)
 	subqw #1,16(a7)
-	addql #1,84(a7)
+	addql #1,88(a7)
 Lse_a5:
-	movl #Lse_quiet,72(a7)
+	movl #Lse_quiet,76(a7)
 Lse_quiet:
 	subqw #1,18(a7)
 	jcs Lse_bad
@@ -865,9 +873,9 @@ Lse_qr:
 	jge Lse_reduce
 Lse_qx:
 	movl 12(a6),d0
-	movl 68(a7),a0
+	movl 72(a7),a0
 	movl d0,(a0)+
-	movl a0,68(a7)
+	movl a0,72(a7)
 	jra Lse_known
 Lse_sort:
 	cmpw #-1,20(a7)
@@ -924,17 +932,17 @@ Lse_srt:
 Lse_late1:
 	cmpw #-29000,d5
 	jle Lse_qr
-	tstl 160(a7)
+	tstl 164(a7)
 	jne Lse_thl
-	pea 92(a7)
+	pea 96(a7)
 	movl 896(a4),-(a7)
 	movl a4,-(a7)
 	jbsr _pieces_en_prise_68k
 	lea 12(a7),a7
-	movl d0,88(a7)
-	addql #1,160(a7)
+	movl d0,92(a7)
+	addql #1,164(a7)
 Lse_thl:
-	tstl 156(a7)
+	tstl 160(a7)
 	jne Lse_qr
 	tstw 26(a7)
 	jne Lse_l1
@@ -949,7 +957,7 @@ Lse_thl:
 	addqw #1,d2
 Lse_prs:
 	movl #1,-(a7)
-	pea 92(a7)
+	pea 96(a7)
 	movl d2,-(a7)
 	movl a2,-(a7)
 	movl a5,-(a7)
@@ -967,7 +975,7 @@ Lse_l1:
 	movw d0,d2
 	andw #0x3f80,d2
 	lsrw #7,d2
-	lea 88(a7),a1
+	lea 92(a7),a1
 	movl (a1)+,d0
 	jeq Lse_aln
 	subqw #1,d0
@@ -976,7 +984,7 @@ Lse_alt:
 	dbeq d0,Lse_alt
 	jeq Lse_qx
 Lse_aln:
-	movl 156(a7),d0
+	movl 160(a7),d0
 	jeq Lse_alx
 	moveq #127,d3
 	andw d0,d3
@@ -1017,15 +1025,15 @@ Lse_plb:
 Lse_plx:
 	jra Lse_quiet
 Lse_reduce:
-	tstl 160(a7)
+	tstl 164(a7)
 	jne Lse_thr
-	pea 92(a7)
+	pea 96(a7)
 	movl 896(a4),-(a7)
 	movl a4,-(a7)
 	jbsr _pieces_en_prise_68k
 	lea 12(a7),a7
-	movl d0,88(a7)
-	addql #1,160(a7)
+	movl d0,92(a7)
+	addql #1,164(a7)
 Lse_thr:
 	movl 12(a6),d0
 	moveq #127,d1
@@ -1034,7 +1042,7 @@ Lse_thr:
 	movw d0,d2
 	andw #0x3f80,d2
 	lsrw #7,d2
-	lea 88(a7),a1
+	lea 92(a7),a1
 	movl (a1)+,d0
 	jeq Lse_arn
 	subqw #1,d0
@@ -1043,7 +1051,7 @@ Lse_art:
 	dbeq d0,Lse_art
 	jeq Lse_qx
 Lse_arn:
-	movl 156(a7),d0
+	movl 160(a7),d0
 	jeq Lse_arx
 	moveq #127,d3
 	andw d0,d3
@@ -1095,7 +1103,7 @@ Lse_prx:
 	movw 36(a7),d2
 Lse_r1:
 	moveq #0,d1
-	movl 84(a7),a0
+	movl 88(a7),a0
 	movb 0(a0,d2.w),d1
 	addw 30(a7),d1
 	cmpl #2200,d0
@@ -1107,7 +1115,7 @@ Lse_r2:
 	jge Lse_r3
 	addqw #1,d1
 Lse_r3:
-	tstl 156(a7)
+	tstl 160(a7)
 	jeq Lse_r4
 	subqw #1,d1
 Lse_r4:
@@ -1123,9 +1131,67 @@ Lse_r5:
 Lse_r6:
 	movw d1,22(a7)
 	movl 12(a6),d0
-	movl 68(a7),a0
+	movl 72(a7),a0
 	movl d0,(a0)+
-	movl a0,68(a7)
+	movl a0,72(a7)
+	tstw 40(a7)
+	jle Lse_rd1
+	movl d0,d1
+	andl #0x3dc000,d1
+	jne Lse_rd1
+	tstw 22(a7)
+	jeq Lse_rd2
+	moveq #127,d1
+	andw d0,d1
+	addw d1,d1
+	addw d1,d1
+	lea 2(a3,d1.w),a2
+	moveq #0,d1
+	movw d0,d1
+	andw #0x3f80,d1
+	lsrw #5,d1
+	movl d1,d0
+	movw (a2),d2
+	movw d2,2(a3,d0.w)
+	clrw (a2)
+	moveml #<d0,d2,a2>,-(a7)
+	bchg #0,899(a4)
+	jbsr _threatens_68k_r
+	movw d0,d1
+	bchg #0,899(a4)
+	moveml (a7)+,#<d0,d2,a2>
+	clrw 2(a3,d0.w)
+	movw d2,(a2)
+	tstw d1
+	jeq Lse_rd3
+	clrw 22(a7)
+Lse_rd3:
+	movl 12(a6),d0
+Lse_rd2:
+	movw d6,d1
+	subqw #1,d1
+	subw 22(a7),d1
+	cmpw #6,d1
+	jgt Lse_rd4
+	jbsr Lse_before
+	bras Lse_rd0
+	negl d0
+	cmpw d4,d0
+	jgt Lse_rdx
+Lse_rdy:
+	addqw #1,0(a7)
+	jra Lse_undone
+Lse_rdx:
+	tstw 22(a7)
+	jeq Lse_rdy
+	subqb #8,_node_tick
+Lse_rd0:
+	movl 12(a6),d0
+Lse_rd4:
+	jbsr _make_move_68k_r
+	addqw #1,0(a7)
+	jra Lse_tm1
+Lse_rd1:
 	jbsr _make_move_68k_r
 	addqw #1,0(a7)
 	tstw 22(a7)
@@ -1168,6 +1234,24 @@ Lse_move:
 Lse_known:
 	cmpw #1,d6
 	jeq Lse_horizon
+	tstw 40(a7)
+	jle Lse_kn1
+	tstw 0(a7)
+	jmi Lse_kn1
+	tstw 24(a7)
+	jne Lse_kn1
+	movw d6,d1
+	subqw #1,d1
+	cmpw #6,d1
+	jgt Lse_kn1
+	jbsr Lse_before
+	bras Lse_kn0
+	addqw #1,0(a7)
+	negl d0
+	jra Lse_undone
+Lse_kn0:
+	movl 12(a6),d0
+Lse_kn1:
 	jbsr _make_move_68k_r
 	addqw #1,0(a7)
 	jeq Lse_first
@@ -1194,9 +1278,9 @@ Lse_undone:
 	jgt Lse_over
 Lse_best:
 	movl d0,d5
-	movl 12(a6),64(a7)
+	movl 12(a6),68(a7)
 Lse_next:
-	movl 72(a7),a0
+	movl 76(a7),a0
 	jmp (a0)
 Lse_horizon:
 	addqw #1,0(a7)
@@ -1339,8 +1423,8 @@ Lse_short:
 Lse_raise:
 	movl d0,d4
 	movl d0,d5
-	movl 12(a6),64(a7)
-	movl 64(a7),-(a7)
+	movl 12(a6),68(a7)
+	movl 68(a7),-(a7)
 	movl d7,-(a7)
 	jbsr _search_line
 	addql #8,a7
@@ -1349,7 +1433,7 @@ Lse_raise:
 	jra Lse_cut1
 Lsp:
 	moveml #<a5,a6,d4,d5,d6,d7>,-(a7)
-	lea -4336(a7),a7
+	lea -4340(a7),a7
 	lea 16(a6),a6
 	addql #1,d7
 	movl d0,d4
@@ -1403,10 +1487,10 @@ Lsp_m2:
 	cmpw #124,d7
 	jge Lse_leaf
 	movw d4,34(a7)
-	lea 3312(a7),a0
-	movl a0,68(a7)
-	clrl 156(a7)
+	lea 3316(a7),a0
+	movl a0,72(a7)
 	clrl 160(a7)
+	clrl 164(a7)
 	tstw 28(a7)
 	jeq Lsp_nx
 	movl _root_depth,d0
@@ -1423,8 +1507,8 @@ Lsp_nx:
 	addl d0,a0
 	addl d0,d0
 	addl d0,a0
-	movl a0,60(a7)
-	clrl 40(a7)
+	movl a0,64(a7)
+	clrl 44(a7)
 	clrw 12(a7)
 	movl 1576(a4),d0
 	cmpl (a0),d0
@@ -1440,7 +1524,7 @@ Lsp_p1:
 Lsp_hit:
 	movl #0x1fffff,d0
 	andl 4(a0),d0
-	movl d0,40(a7)
+	movl d0,44(a7)
 	tstw 28(a7)
 	jne Lsp_iid
 	movw 10(a0),12(a7)
@@ -1451,7 +1535,7 @@ Lsp_miss:
 	jbsr _net_eval_68k_r
 	movw d0,12(a7)
 Lsp_iid:
-	tstl 40(a7)
+	tstl 44(a7)
 	jne Lse_picker
 	cmpw #5,d6
 	jlt Lse_picker
@@ -1483,22 +1567,22 @@ Lsp_i2:
 	lea 16(a6),a6
 	tstl _stop
 	jne Lse_ret0
-	movl 8(a6),40(a7)
+	movl 8(a6),44(a7)
 	jra Lse_picker
 Lse_evade:
-	pea 164(a7)
+	pea 168(a7)
 	movl a4,-(a7)
 	jbsr _check_info_68k
 	addql #8,a7
-	pea 240(a7)
-	pea 168(a7)
+	pea 244(a7)
+	pea 172(a7)
 	movl a4,-(a7)
 	jbsr _gen_evasions_68k
 	lea 12(a7),a7
 	tstl d0
 	jpl Lse_e0
-	pea 240(a7)
-	pea 168(a7)
+	pea 244(a7)
+	pea 172(a7)
 	movl a4,-(a7)
 	jbsr _gen_legal_ci
 	lea 12(a7),a7
@@ -1506,12 +1590,12 @@ Lse_e0:
 	movw d0,18(a7)
 	subqw #1,d0
 	movw d0,38(a7)
-	lea 240(a7),a5
+	lea 244(a7),a5
 	movw 38(a7),36(a7)
 	jmi Lse_e9
 Lse_e1:
 	movl (a5)+,d0
-	cmpl 44(a7),d0
+	cmpl 48(a7),d0
 	jeq Lse_ett
 	movl d0,d1
 	andl #0x3c000,d1
@@ -1520,7 +1604,7 @@ Lse_e1:
 	jeq Lse_ek1
 	cmpl 4(a6),d0
 	jeq Lse_ek2
-	cmpl 56(a7),d0
+	cmpl 60(a7),d0
 	jeq Lse_ecm
 	moveq #127,d1
 	andw d0,d1
@@ -1539,9 +1623,9 @@ Lse_eput:
 Lse_enx:
 	subqw #1,36(a7)
 	jcc Lse_e1
-	lea 240(a7),a5
+	lea 244(a7),a5
 Lse_e9:
-	movl #Lse_ev,72(a7)
+	movl #Lse_ev,76(a7)
 Lse_ev:
 	subqw #1,18(a7)
 	jcs Lse_end
@@ -1549,9 +1633,9 @@ Lse_ev:
 	movl d0,d1
 	andl #0x3c000,d1
 	jne Lse_evc
-	movl 68(a7),a0
+	movl 72(a7),a0
 	movl d0,(a0)+
-	movl a0,68(a7)
+	movl a0,72(a7)
 Lse_evc:
 	jra Lse_move
 Lse_ett:
@@ -1619,9 +1703,9 @@ Lse_enp:
 	subl #2000000000,1020(a5)
 	jra Lse_enx
 Lse_bad:
-	movw 78(a7),18(a7)
-	lea 2288(a7),a5
-	movl #Lse_bn,72(a7)
+	movw 82(a7),18(a7)
+	lea 2292(a7),a5
+	movl #Lse_bn,76(a7)
 Lse_bn:
 	subqw #4,18(a7)
 	jcs Lse_under
@@ -1633,9 +1717,9 @@ Lse_bn:
 	movl 12(a6),d0
 	jra Lse_move
 Lse_under:
-	movw 82(a7),18(a7)
-	lea 3312(a7),a5
-	movl #Lse_un,72(a7)
+	movw 86(a7),18(a7)
+	lea 3316(a7),a5
+	movl #Lse_un,76(a7)
 Lse_un:
 	subqw #1,18(a7)
 	jcs Lse_end
@@ -1646,7 +1730,7 @@ Lse_end:
 	jeq Lse_nomove
 	tstw 8(a7)
 	jne Lse_zug
-	movl 64(a7),8(a6)
+	movl 68(a7),8(a6)
 	moveq #1,d1
 	tstw 30(a7)
 	jeq Lse_store
@@ -1667,9 +1751,9 @@ Lse_nomove:
 	jra Lse_ret
 Lse_cut:
 	movl d0,d5
-	movl 12(a6),64(a7)
+	movl 12(a6),68(a7)
 Lse_cut1:
-	movl 64(a7),d0
+	movl 68(a7),d0
 	movl d0,8(a6)
 	movl d0,d1
 	andl #0x3c000,d1
@@ -1727,12 +1811,12 @@ Lse_u4:
 	addw d4,d1
 	extl d1
 	movl d1,(a0)
-	lea 3312(a7),a1
-	movl 68(a7),a2
+	lea 3316(a7),a1
+	movl 72(a7),a2
 	jra Lse_u7
 Lse_u5:
 	movl (a1)+,d0
-	cmpl 64(a7),d0
+	cmpl 68(a7),d0
 	jeq Lse_u7
 	moveq #127,d1
 	andw d0,d1
@@ -1765,7 +1849,7 @@ Lse_u7:
 Lse_cs:
 	moveq #2,d1
 Lse_store:
-	movl 60(a7),a0
+	movl 64(a7),a0
 	movl 1576(a4),d0
 	lea 12(a0),a1
 	movb _tt_age+3,d2
@@ -1817,7 +1901,7 @@ Lse_put:
 	orb d2,d6
 	swap d6
 	clrw d6
-	orl 64(a7),d6
+	orl 68(a7),d6
 	movl d6,(a0)+
 	movw d5,d0
 	cmpw #29000,d0
@@ -1833,55 +1917,55 @@ Lse_m2:
 	movw 12(a7),(a0)+
 	movl d5,d0
 Lse_ret:
-	lea 4336(a7),a7
+	lea 4340(a7),a7
 	moveml (a7)+,#<a5,a6,d4,d5,d6,d7>
 	rts
 Lse_ret0:
 	moveq #0,d0
 	jra Lse_ret
 Lse_g1r:
-	pea 240(a7)
-	pea 168(a7)
+	pea 244(a7)
+	pea 172(a7)
 	movl a4,-(a7)
 	jbsr _gen_legal_ci
 	lea 12(a7),a7
 	movl d0,d2
 	movl #_history,-(a7)
-	pea 84(a7)
-	pea 3316(a7)
-	pea 56(a7)
+	pea 88(a7)
+	pea 3320(a7)
+	pea 60(a7)
 	movl d2,-(a7)
-	pea 1284(a7)
-	pea 264(a7)
+	pea 1288(a7)
+	pea 268(a7)
 	movl a4,-(a7)
 	jbsr _pick_quiets_68k
 	lea 32(a7),a7
 	movw d0,18(a7)
 	subqw #1,d0
 	movw d0,38(a7)
-	lea 240(a7),a5
+	lea 244(a7),a5
 	jra Lse_g1
 Lse_g2r:
-	pea 240(a7)
-	pea 168(a7)
+	pea 244(a7)
+	pea 172(a7)
 	movl a4,-(a7)
 	jbsr _gen_legal_ci
 	lea 12(a7),a7
 	movl d0,d2
 	movl #_history,-(a7)
-	pea 84(a7)
-	pea 3316(a7)
-	pea 56(a7)
+	pea 88(a7)
+	pea 3320(a7)
+	pea 60(a7)
 	movl d2,-(a7)
-	pea 1284(a7)
-	pea 264(a7)
+	pea 1288(a7)
+	pea 268(a7)
 	movl a4,-(a7)
 	jbsr _pick_quiets_68k
 	lea 32(a7),a7
 	movw d0,18(a7)
 	subqw #1,d0
 	movw d0,38(a7)
-	lea 240(a7),a5
+	lea 244(a7),a5
 	jra Lse_g2
 Lse_pick:
 	movw 42(a7),d0
@@ -1909,6 +1993,269 @@ Lse_pk0:
 	subqw #1,42(a7)
 	movl (a5)+,d0
 	rts
+| Lse_before: the node after the plain move d0, which gives no check and has NOT been made: d1 its depth, 1 to 6. It comes back
+| one word further with the value in d0, the node counted, or else with nothing done but the
+| memo and the next place of the ring filled. Changes d0-d3 and a0-a2.
+Lse_before:
+	movw d1,-(a7)
+	subql #8,a7
+	movl d0,d1
+	andl #0x3dc000,d1
+	jne Lsb_no
+	moveq #127,d1
+	andw d0,d1
+	addw d1,d1
+	addw d1,d1
+	moveq #0,d2
+	movw d0,d2
+	lsrw #5,d2
+	andw #0x1fc,d2
+	moveq #0,d3
+	movw 2(a3,d1),d3
+	moveq #0,d0
+	movw 2(a3,d2),d0
+	tstw 1562(a4)
+	jne Lsb_rights
+Lsb_key:
+	rorw #5,d3
+	lea _piece_sq,a1
+	addw d2,d2
+	addw d2,d2
+	addw d1,d1
+	addw d1,d1
+	movl a1,a0
+	addl d3,a1
+	lea 0(a1,d2),a2
+	addl d1,a1
+	movl 1572(a4),d1
+	tstw d0
+	jeq Lsb_quiet
+	rorw #5,d0
+	addl d0,a0
+	addl d2,a0
+	movl (a0)+,d3
+	eorl d3,d1
+	movl (a0),d0
+Lsb_quiet:
+	movl (a1)+,d3
+	eorl d3,d1
+	movl (a2)+,d3
+	eorl d3,d1
+	movl _z_side_lo,d3
+	eorl d3,d1
+	movl 1576(a4),d3
+	eorl d0,d3
+	movl (a1)+,d2
+	eorl d2,d3
+	movl (a2)+,d2
+	eorl d2,d3
+	movl _z_side_hi,d2
+	eorl d2,d3
+	cmpw #127,1566(a4)
+	jne Lsb_ep
+Lsb_known:
+	movl d1,(a7)
+	movl d3,4(a7)
+	andl _tt_mask,d1
+	lsll #3,d1
+	movl _tt_table,a0
+	addl d1,a0
+	addl d1,d1
+	addl d1,a0
+	cmpl (a0),d3
+	jeq Lsb_p0
+Lsb_p1:
+	lea 12(a0),a0
+	cmpl (a0),d3
+	jne Lsb_miss
+	tstb 4(a0)
+	jne Lsb_hit
+Lsb_miss:
+	movw 2(a7),d1
+	movw d1,d0
+	andw #0x1ffe,d1
+	andw #0x6000,d0
+	jne Lsb_mp
+	andw #0x0ffe,d1
+	addw #0x2000,d1
+Lsb_mp:
+	lea _net_memo,a0
+	addw d1,a0
+	addw d1,d1
+	addw d1,a0
+	cmpl (a0)+,d3
+	jne Lsb_net
+	movw (a0),d0
+Lsb_val:
+	movw 8(a7),d1
+	addw d1,d1
+	lea Lse_rfp,a0
+	movw d0,d2
+	subw 0(a0,d1.w),d2
+	movw d4,d1
+	notw d1
+	cmpw d1,d2
+	jle Lsb_no
+Lsb_yes:
+	movw d0,d3
+	extl d3
+	cmpb #0xf7,_node_tick
+	jhi Lsb_no
+	cmpw #122,d7
+	jge Lsb_no
+	lea -4372(a7),a0
+	cmpl _search_stack_floor,a0
+	jcs Lsb_no
+	movw d4,d1
+	addw #28998,d1
+	cmpw #57996,d1
+	jhi Lsb_no
+	cmpw #98,1570(a4)
+	jcc Lsb_no
+	movl 12(a6),d0
+	btst #17,d0
+	jne Lsb_new
+	movw 1570(a4),d0
+	cmpw #3,d0
+	jcs Lsb_new
+	movw 1674(a4),d1
+	cmpw d1,d0
+	jls Lsb_y1
+	movw d1,d0
+Lsb_y1:
+	subqw #3,d0
+	jcs Lsb_new
+	lsrw #1,d0
+	movl a4,a0
+	addl 1608(a4),a0
+	lea -156(a0),a0
+	movl (a7),d1
+	movl 4(a7),d2
+Lsb_y2:
+	cmpl (a0),d1
+	jeq Lsb_y4
+Lsb_y3:
+	lea -120(a0),a0
+	dbra d0,Lsb_y2
+	jra Lsb_new
+Lsb_y4:
+	cmpl 4(a0),d2
+	jne Lsb_y3
+Lsb_no:
+	lea 10(a7),a7
+	rts
+Lsb_new:
+	movl d3,d0
+	addqb #8,_node_tick
+	lea 10(a7),a7
+	addql #2,(a7)
+	rts
+Lsb_p0:
+	tstb 4(a0)
+	jeq Lsb_p1
+Lsb_hit:
+	movw 8(a0),d0
+	movw d0,d1
+	addw #28999,d1
+	cmpw #57998,d1
+	jhi Lsb_no
+	moveq #0,d2
+	movb 4(a0),d2
+	moveq #3,d1
+	andb d2,d1
+	lsrw #2,d2
+	movw d4,d3
+	notw d3
+	cmpw 8(a7),d2
+	jlt Lsb_shal
+	cmpb #2,d1
+	jgt Lsb_cut
+	jeq Lsb_low
+	cmpw d3,d0
+	jgt Lsb_shal
+Lsb_cut:
+	movl 4(a0),d1
+	andl #0x1fffff,d1
+	movl d1,24(a6)
+	jra Lsb_yes
+Lsb_low:
+	cmpw d3,d0
+	jgt Lsb_cut
+Lsb_shal:
+	movw 10(a0),d2
+	subqb #2,d1
+	jgt Lsb_stat
+	jeq Lsb_elow
+	cmpw d2,d0
+	jlt Lsb_val
+Lsb_stat:
+	movw d2,d0
+	jra Lsb_val
+Lsb_elow:
+	cmpw d2,d0
+	jgt Lsb_val
+	movw d2,d0
+	jra Lsb_val
+Lsb_net:
+	movb 1675(a4),-(a7)
+	movw (a7)+,d1
+	andw #0x1f00,d1
+	cmpw #0x1f00,d1
+	jeq Lsb_no
+	lea _net_ring,a1
+	addw d1,a1
+	movl 1576(a4),d2
+	cmpl 4(a1),d2
+	jne Lsb_no
+	movl 12(a6),d0
+	btst #17,d0
+	jeq Lsb_ask
+	cmpw #4,1590(a4)
+	jls Lsb_no
+	movw 1046(a4),d1
+	tstb 899(a4)
+	jeq Lsb_w
+	movw 1042(a4),d1
+Lsb_w:
+	cmpw #2,d1
+	jls Lsb_no
+Lsb_ask:
+	movl d3,-(a0)
+	movl a7,a2
+	jbsr _net_peek_68k_r
+	jra Lsb_val
+Lsb_ep:
+	moveq #7,d0
+	andw 1566(a4),d0
+	addw d0,d0
+	addw d0,d0
+	lea _z_ep_lo,a0
+	movl 0(a0,d0),d2
+	eorl d2,d1
+	lea _z_ep_hi,a0
+	movl 0(a0,d0),d2
+	eorl d2,d3
+	jra Lsb_known
+Lsb_rights:
+	btst #2,d3
+	jeq Lsb_r1
+	btst #0,d3
+	jeq Lsb_r2
+Lsb_r1:
+	btst #2,d0
+	jeq Lsb_key
+	btst #0,d0
+	jne Lsb_key
+Lsb_r2:
+	lea _castle_mask,a0
+	exg d3,a1
+	movw 1562(a4),d3
+	andw 2(a0,d1),d3
+	andw 2(a0,d2),d3
+	cmpw 1562(a4),d3
+	exg d3,a1
+	jeq Lsb_key
+	jra Lsb_no
 Lse_rfp:
 	.word 0,46,92,138,184,230,276
 Lse_raz:

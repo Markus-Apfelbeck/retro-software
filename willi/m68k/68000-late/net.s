@@ -4,10 +4,18 @@
 	.align 1
 	.globl _net_eval_68k_r
 _net_eval_68k_r:
-| was the position evaluated not long ago? (net_memo in c/net.c: 2,048 places of 8 bytes, the upper key and the value)
+| was the position evaluated not long ago? (net_memo in c/net.c: 6,144 places of 6 bytes, the upper key and the value)
 	movw 1574(a4),d0
-	andw #0x3ff8,d0
+	movw d0,d1
+	andw #0x1ffe,d0
+	andw #0x6000,d1
+	jne Lnt_mp
+	andw #0x0ffe,d0
+	addw #0x2000,d0
+Lnt_mp:
 	lea _net_memo,a0
+	addw d0,a0
+	addw d0,d0
 	addw d0,a0
 	movl 1576(a4),d1
 	cmpl (a0)+,d1
@@ -83,10 +91,10 @@ Lnt_unknown:
 	moveml #<a0,d4,d5,d6,d7,a3,a5,a6>,-(a7)
 | the usual case: one plain move after a place that holds. a5 its undo record, a6 the place before, d6 our own. A place holds
 | only a position that the network judges, in a search with it (Lnt_new, Lnt_nameless, net_prepare()); only a capture can end
-| that. The upper key alone is compared, as in the memo. Every 64th ply, whose place before is the last one, goes the slow way.
+| that. The upper key alone is compared, as in the memo. Every 32nd ply, whose place before is the last one, goes the slow way.
 	movb 1675(a4),-(a7)
 	movw (a7)+,d0
-	andw #16128,d0
+	andw #7936,d0
 	jeq Lnt_go
 	lea _net_ring,a0
 	addw d0,a0
@@ -149,11 +157,11 @@ Lnt_ftake:
 	addw d0,d0
 	movw 2(a2,d0),d0
 	btst #2,1(a5)
-	jeq Lnt_tsq151
+	jeq Lnt_tsq159
 	andw #448,d4
 	andw #28,d5
 	addw d4,d5
-Lnt_tsq151:
+Lnt_tsq159:
 	addw 2(a3,d5),d0
 	movw d0,d5
 	movw d5,a2
@@ -166,7 +174,7 @@ Lnt_slow:
 	moveq #0,d6
 	movw 1674(a4),d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea 0(a3,d0),a0
 	movl 1572(a4),d1
@@ -200,7 +208,7 @@ Lnt_back:
 	jmi Lnt_count
 	addqw #1,d7
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea 0(a3,d0),a6
 	movl 24(a5),d1
@@ -220,7 +228,7 @@ Lnt_count:
 	addql #4,a7
 	moveq #0,d0
 	movw 1674(a4),d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a0
 	addl d0,a0
@@ -272,7 +280,7 @@ Lnt_rows:
 	jne Lnt_take
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
@@ -280,10 +288,10 @@ Lnt_plain:
 	lea _net_product+32896,a5
 	moveq #0,d7
 	tstb 899(a4)
-	jeq Lnt_white279
+	jeq Lnt_white287
 	lea 128(a5),a5
 	movl #-8323328,d7
-Lnt_white279:
+Lnt_white287:
 	movw _net_out_bias,d1
 	clrw -(a7)
 	movl #0x80808080,d6
@@ -294,7 +302,7 @@ Lnt_pass_on:
 	movl d0,(a3)+
 	movl d0,d4
 	andl d6,d4
-	jeq Lnt_quiet294
+	jeq Lnt_quiet302
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
@@ -306,14 +314,14 @@ Lnt_pass_on:
 	clrb d0
 	.word 0xd275,0x4082 | addw -126(a5,d4.w),d1
 	.word 0xd275,0x0080 | addw -128(a5,d0.w),d1
-Lnt_quiet294:
+Lnt_quiet302:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
 	movl d0,(a3)+
 	movl d0,d4
 	andl d6,d4
-	jeq Lnt_quiet313
+	jeq Lnt_quiet321
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
@@ -325,53 +333,53 @@ Lnt_quiet294:
 	clrb d0
 	.word 0xd275,0x408a | addw -118(a5,d4.w),d1
 	.word 0xd275,0x0088 | addw -120(a5,d0.w),d1
-Lnt_quiet313:
+Lnt_quiet321:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
 	movl d0,(a3)+
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet332_3
+	jeq Lnt_quiet340_3
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x4096 | addw -106(a5,d4.w),d1
 	.word 0xd275,0x0094 | addw -108(a5,d0.w),d1
-Lnt_quiet332_3:
+Lnt_quiet340_3:
 	swap d0
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet332_1
+	jeq Lnt_quiet340_1
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x4092 | addw -110(a5,d4.w),d1
 	.word 0xd275,0x0090 | addw -112(a5,d0.w),d1
-Lnt_quiet332_1:
+Lnt_quiet340_1:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
 	movl d0,(a3)+
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet355_3
+	jeq Lnt_quiet363_3
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x409e | addw -98(a5,d4.w),d1
 	.word 0xd275,0x009c | addw -100(a5,d0.w),d1
-Lnt_quiet355_3:
+Lnt_quiet363_3:
 	swap d0
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet355_1
+	jeq Lnt_quiet363_1
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x409a | addw -102(a5,d4.w),d1
 	.word 0xd275,0x0098 | addw -104(a5,d0.w),d1
-Lnt_quiet355_1:
+Lnt_quiet363_1:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -565,7 +573,7 @@ Lnt_quiet355_1:
 	movl d0,(a3)+
 	movl d0,d4
 	andl d6,d4
-	jeq Lnt_quiet565
+	jeq Lnt_quiet573
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
@@ -577,14 +585,14 @@ Lnt_quiet355_1:
 	clrb d0
 	.word 0xd275,0x4002 | addw 2(a5,d4.w),d1
 	.word 0xd275,0x0000 | addw 0(a5,d0.w),d1
-Lnt_quiet565:
+Lnt_quiet573:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
 	movl d0,(a3)+
 	movl d0,d4
 	andl d6,d4
-	jeq Lnt_quiet584
+	jeq Lnt_quiet592
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
@@ -596,53 +604,53 @@ Lnt_quiet565:
 	clrb d0
 	.word 0xd275,0x400a | addw 10(a5,d4.w),d1
 	.word 0xd275,0x0008 | addw 8(a5,d0.w),d1
-Lnt_quiet584:
+Lnt_quiet592:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
 	movl d0,(a3)+
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet603_3
+	jeq Lnt_quiet611_3
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x4016 | addw 22(a5,d4.w),d1
 	.word 0xd275,0x0014 | addw 20(a5,d0.w),d1
-Lnt_quiet603_3:
+Lnt_quiet611_3:
 	swap d0
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet603_1
+	jeq Lnt_quiet611_1
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x4012 | addw 18(a5,d4.w),d1
 	.word 0xd275,0x0010 | addw 16(a5,d0.w),d1
-Lnt_quiet603_1:
+Lnt_quiet611_1:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
 	movl d0,(a3)+
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet626_3
+	jeq Lnt_quiet634_3
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x401e | addw 30(a5,d4.w),d1
 	.word 0xd275,0x001c | addw 28(a5,d0.w),d1
-Lnt_quiet626_3:
+Lnt_quiet634_3:
 	swap d0
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet626_1
+	jeq Lnt_quiet634_1
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x401a | addw 26(a5,d4.w),d1
 	.word 0xd275,0x0018 | addw 24(a5,d0.w),d1
-Lnt_quiet626_1:
+Lnt_quiet634_1:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -720,9 +728,9 @@ Lnt_quiet626_1:
 	.word 0xd275,0x0040 | addw 64(a5,d0.w),d1
 	movw d1,d0
 	addw d0,d0
-	jvc Lnt_look722
+	jvc Lnt_look730
 	jbsr Lnt_wide
-Lnt_look722:
+Lnt_look730:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1089,18 +1097,18 @@ Lnt_take:
 	addw d0,d0
 	movw 2(a2,d0),d0
 	btst #2,1(a5)
-	jeq Lnt_tsq1091
+	jeq Lnt_tsq1099
 	andw #448,d4
 	andw #28,d5
 	addw d4,d5
-Lnt_tsq1091:
+Lnt_tsq1099:
 	addw 2(a3,d5),d0
 	movw d0,d5
 	movw d5,a2
 	addl #_net_in+24576,a2
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
@@ -1108,10 +1116,10 @@ Lnt_capture:
 	lea _net_product+32896,a5
 	moveq #0,d7
 	tstb 899(a4)
-	jeq Lnt_white1107
+	jeq Lnt_white1115
 	lea 128(a5),a5
 	movl #-8323328,d7
-Lnt_white1107:
+Lnt_white1115:
 	movw _net_out_bias,d1
 	clrw -(a7)
 	movl #0x80808080,d6
@@ -1123,7 +1131,7 @@ Lnt_takes_on:
 	movl d0,(a3)+
 	movl d0,d4
 	andl d6,d4
-	jeq Lnt_quiet1123
+	jeq Lnt_quiet1131
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
@@ -1135,7 +1143,7 @@ Lnt_takes_on:
 	clrb d0
 	.word 0xd275,0x4082 | addw -126(a5,d4.w),d1
 	.word 0xd275,0x0080 | addw -128(a5,d0.w),d1
-Lnt_quiet1123:
+Lnt_quiet1131:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1143,7 +1151,7 @@ Lnt_quiet1123:
 	movl d0,(a3)+
 	movl d0,d4
 	andl d6,d4
-	jeq Lnt_quiet1143
+	jeq Lnt_quiet1151
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
@@ -1155,7 +1163,7 @@ Lnt_quiet1123:
 	clrb d0
 	.word 0xd275,0x408a | addw -118(a5,d4.w),d1
 	.word 0xd275,0x0088 | addw -120(a5,d0.w),d1
-Lnt_quiet1143:
+Lnt_quiet1151:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1163,23 +1171,23 @@ Lnt_quiet1143:
 	movl d0,(a3)+
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet1163_3
+	jeq Lnt_quiet1171_3
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x4096 | addw -106(a5,d4.w),d1
 	.word 0xd275,0x0094 | addw -108(a5,d0.w),d1
-Lnt_quiet1163_3:
+Lnt_quiet1171_3:
 	swap d0
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet1163_1
+	jeq Lnt_quiet1171_1
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x4092 | addw -110(a5,d4.w),d1
 	.word 0xd275,0x0090 | addw -112(a5,d0.w),d1
-Lnt_quiet1163_1:
+Lnt_quiet1171_1:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1187,23 +1195,23 @@ Lnt_quiet1163_1:
 	movl d0,(a3)+
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet1187_3
+	jeq Lnt_quiet1195_3
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x409e | addw -98(a5,d4.w),d1
 	.word 0xd275,0x009c | addw -100(a5,d0.w),d1
-Lnt_quiet1187_3:
+Lnt_quiet1195_3:
 	swap d0
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet1187_1
+	jeq Lnt_quiet1195_1
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x409a | addw -102(a5,d4.w),d1
 	.word 0xd275,0x0098 | addw -104(a5,d0.w),d1
-Lnt_quiet1187_1:
+Lnt_quiet1195_1:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1413,7 +1421,7 @@ Lnt_quiet1187_1:
 	movl d0,(a3)+
 	movl d0,d4
 	andl d6,d4
-	jeq Lnt_quiet1413
+	jeq Lnt_quiet1421
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
@@ -1425,7 +1433,7 @@ Lnt_quiet1187_1:
 	clrb d0
 	.word 0xd275,0x4002 | addw 2(a5,d4.w),d1
 	.word 0xd275,0x0000 | addw 0(a5,d0.w),d1
-Lnt_quiet1413:
+Lnt_quiet1421:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1433,7 +1441,7 @@ Lnt_quiet1413:
 	movl d0,(a3)+
 	movl d0,d4
 	andl d6,d4
-	jeq Lnt_quiet1433
+	jeq Lnt_quiet1441
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
@@ -1445,7 +1453,7 @@ Lnt_quiet1413:
 	clrb d0
 	.word 0xd275,0x400a | addw 10(a5,d4.w),d1
 	.word 0xd275,0x0008 | addw 8(a5,d0.w),d1
-Lnt_quiet1433:
+Lnt_quiet1441:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1453,23 +1461,23 @@ Lnt_quiet1433:
 	movl d0,(a3)+
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet1453_3
+	jeq Lnt_quiet1461_3
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x4016 | addw 22(a5,d4.w),d1
 	.word 0xd275,0x0014 | addw 20(a5,d0.w),d1
-Lnt_quiet1453_3:
+Lnt_quiet1461_3:
 	swap d0
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet1453_1
+	jeq Lnt_quiet1461_1
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x4012 | addw 18(a5,d4.w),d1
 	.word 0xd275,0x0010 | addw 16(a5,d0.w),d1
-Lnt_quiet1453_1:
+Lnt_quiet1461_1:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1477,23 +1485,23 @@ Lnt_quiet1453_1:
 	movl d0,(a3)+
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet1477_3
+	jeq Lnt_quiet1485_3
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x401e | addw 30(a5,d4.w),d1
 	.word 0xd275,0x001c | addw 28(a5,d0.w),d1
-Lnt_quiet1477_3:
+Lnt_quiet1485_3:
 	swap d0
 	movw d0,d4
 	andw d6,d4
-	jeq Lnt_quiet1477_1
+	jeq Lnt_quiet1485_1
 	moveb d0,(a7)
 	movw (a7),d4
 	clrb d0
 	.word 0xd275,0x401a | addw 26(a5,d4.w),d1
 	.word 0xd275,0x0018 | addw 24(a5,d0.w),d1
-Lnt_quiet1477_1:
+Lnt_quiet1485_1:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1576,9 +1584,9 @@ Lnt_quiet1477_1:
 	.word 0xd275,0x0040 | addw 64(a5,d0.w),d1
 	movw d1,d0
 	addw d0,d0
-	jvc Lnt_look1578
+	jvc Lnt_look1586
 	jbsr Lnt_wide
-Lnt_look1578:
+Lnt_look1586:
 	movl (a6)+,d0
 	addl (a0)+,d0
 	subl (a1)+,d0
@@ -1974,7 +1982,7 @@ Lnt_walk:
 	jne Lnt_wtake
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
@@ -2066,18 +2074,18 @@ Lnt_wtake:
 	addw d0,d0
 	movw 2(a2,d0),d0
 	btst #2,1(a5)
-	jeq Lnt_tsq2068
+	jeq Lnt_tsq2076
 	andw #448,d4
 	andw #28,d5
 	addw d4,d5
-Lnt_tsq2068:
+Lnt_tsq2076:
 	addw 2(a3,d5),d0
 	movw d0,d5
 	movw d5,a2
 	addl #_net_in+24576,a2
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3
@@ -2224,10 +2232,10 @@ Lnt_out:
 	lea _net_product+32896,a5
 	moveq #0,d7
 	tstb 899(a4)
-	jeq Lnt_white2223
+	jeq Lnt_white2231
 	lea 128(a5),a5
 	movl #-8323328,d7
-Lnt_white2223:
+Lnt_white2231:
 	movw _net_out_bias,d1
 	clrw -(a7)
 	moveq #1,d3
@@ -2251,9 +2259,9 @@ Lnt_four:
 	addw d7,a5
 	movw d1,d0
 	addw d0,d0
-	jvc Lnt_look2253
+	jvc Lnt_look2261
 	jbsr Lnt_wide
-Lnt_look2253:
+Lnt_look2261:
 	dbra d3,Lnt_view
 	lea _net_more+33056,a5
 	swap d7
@@ -2323,7 +2331,7 @@ Lnt_seen:
 Lnt_pass:
 	addqw #1,d6
 	movl d6,d0
-	andw #63,d0
+	andw #31,d0
 	lslw #8,d0
 	lea _net_ring+8,a3
 	addl d0,a3

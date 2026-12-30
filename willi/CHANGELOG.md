@@ -11,6 +11,22 @@ nodes", and the programs that use it say so in their own changelogs. A version i
 its signatures, and every later tree still searches the earlier ones node for node: Willi I is
 `Profile=willi-I` (or a build with `-DWILLI_PROFILE=0`), checked by `build.sh` on every change.
 
+## In the making, not released: the version after CalcSim Chess Amiga 2027 RC1
+
+This tree builds a test disk, named "next test". It has no version number yet, and its engine still calls itself Willi V NNUE 96. Its signatures have taken the
+place of Willi V's in `tests/signatures.json`; those of the released program are in the tree of its tag.
+
+- **The network has learnt from Willi's own searches.** It goes on from Willi V's network: its first layer and the starts of its sums were taught further,
+  half on positions of the program's own games, half on boards that its own search meets. Stockfish 19 scored them (`NOTICE`, section 6). The output is Willi V's.
+- **Faster routines for the 68000, same nodes.** The search finds the same moves with the same nodes in less time: 24 searches on an emulated Amiga 500
+  took 1.4 % less. The table for king and pawn against king is smaller, and more values of the network are remembered (`NET_MEMO`).
+- **A clock that knows when a game is decided** (`WILLI_GAME_CLOCK`, `c/search.c`). After two searches in a row that find the engine 5 pawns or more behind,
+  or 7 or more ahead, a move gets a quarter of the level; every other move gets 1.12 times the level. No single move takes longer than before.
+  `average off` leaves the new clock out, too. `tests/time_bank.c` checks its limits.
+- **Known:** on rare boards, such as two bishops and a knight against three rooks, one of the network's sums can wrap round its byte: the value of that
+  one board is then wrong by about 80 centipawns, with no lasting error.
+- **Not yet shown:** no counted match against another program has been played with this version. 100 games on emulated Amigas were practice, for the clock's times.
+
 ## Willi V NNUE 96, CalcSim Chess Amiga 2027 RC1, 28 Dec 2026
 
 A release candidate, made and tested for the Amiga 500. The engine is called Willi V for short; the disk of its match bore the name Willi V alone.
