@@ -65,6 +65,9 @@ cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxr.netb  sum
 0ffb3cb634dfb04fa51ef09099b284deed1b937887b8b2724b3c89ba2b57abc1  zx128n.bin  Xaver V, ZX Spectrum 128K, the network's engine (xaver/build.sh SPEED and NET, -DFTTE=1 -DFTHM=1 -DFUN0=1; the 128K tape 2026.6)
 5377a05e4ba2372ab741574ad8af6946b46a761eae09cef603b2ecde3c38b4f5  zx128n.net  its network for RAM banks 1 and 3 (tools/netbanks.py, data/zx128-net32.zn)
 1e312ef272e4a2ceb83354d639919090032889207159cdb53dcf51d2d0515ff4  zx128n.b7   the value cache's code for RAM bank 7 at C500h (src/ncache.asm)
+64148ae032463e95d23d0ef85fc6a233b0d8aa4cffdb9319710860f9f4434a5c  cpcn.bin  Xaver V, Amstrad and Schneider CPC 6128 (as zx128n, -DCPC=1)
+5377a05e4ba2372ab741574ad8af6946b46a761eae09cef603b2ecde3c38b4f5  cpcn.net  its network for RAM banks 4 and 5: zx128n.net
+0937493cb4be42471847a8bcbd2481f4190350f3505470c7fff5d3a6a4d0196b  cpcn.b7   the value cache's code for RAM bank 7 at 4500h (src/ncache.asm)
 477111bb0e25ff242c530c7f2610f400e9deb69a30fc8526da8f1fcbca62a2ba  msxw.bin  as msxr.bin, scale and margin changeable (-DFSWT=1), at 41 and 50
 583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxw.neta  msxr.neta's
 cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxw.netb  msxr.netb's

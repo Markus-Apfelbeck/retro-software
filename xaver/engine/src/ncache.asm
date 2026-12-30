@@ -224,7 +224,7 @@ NCODD:  ld      d,a
         ENDM
 
         MACRO   NCBANK
-        ORG     0C500h
+        ORG     WIN + 500h
 NC7:
 ; NCLOOK: HL = the record (+ RFROM) of the ply whose key stands, DE = the asked one's. CY: HL' = the network's value; NC: HL' = DE + 1, and the
 ; entry waits for NCPUT.
@@ -430,8 +430,8 @@ NC7X11  EQU     OVN9S
         ASSERT  NC7X4 <= (OVN9S & 0FF80h) + 80h && NC7X5 <= OVLUE && NC7X6 <= (OVN7S & 0FF80h) + 80h
         ENDIF
 NC7E:
-NCLK    EQU     0C800h
-NCTAB   EQU     0D000h
+NCLK    EQU     WIN + 800h
+NCTAB   EQU     WIN + 1000h
         ASSERT  NC7E <= NCLK + 2C0h * FPHAS && NCTAB + 2800h <= ZXIM2J && (HIGH NCLK & 3) = 0 && (HIGH NCTAB & 7) = 0
         DISPLAY "NCACH: ",/D,NC7E - NC7," bytes in bank 7"
         ENDM

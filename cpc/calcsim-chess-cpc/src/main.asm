@@ -1,0 +1,1696 @@
+; main.asm - CalcSim Chess CPC: the program around Xaver on the Amstrad and Schneider CPC 6128.
+;
+; Memory. The second 64 KB can be shown at 4000h-7FFFh alone, one bank of 16 KB at a time, so what the engine pages lies there and nothing
+; that has to stay: the engine is the Spectrum 128K's with its addresses 8000h lower (xaver/engine/src/core.asm, CPC).
+;   0000-003F  the firmware's restarts; 0038h, the interrupt, goes through TICK while the engine works
+;   0100-3FFF  the engine's code and tables
+;   4000-7FFF  the engine's RAM; over it, for moments, bank 4 or 5 (the network), 6 (the table of positions), 7 (kept values)
+;   8080-80FF  the engine's small stack and cells that no bank may cover
+;   8100-9FFF  this program, its pieces, its cells and the list of moves
+;   9E00-A5FF  the buffer while files are read, before the first game
+;   A600-BFFF  AMSDOS, the firmware and its stack
+;   C000-FFFF  the screen, mode 1
+; Keys, text, inks and files go through the firmware's published entries: SOFT968, The Amstrad 6128 Firmware manual (the numbers below).
+        DEVICE  NOSLOT64K
+        INCLUDE "gen/engine.inc"        ; API_TAB, TIMER
+
+KMREAD  EQU     0BB09h                  ; KM READ CHAR: CY, A = a character, if one waits
+KMTRANS EQU     0BB27h                  ; KM SET TRANSLATE: the key A without SHIFT or CTRL gives the character B
+CLOCKAT EQU     0C000h + 6 * 80 + 2 * 33 ; the hours' place, row 7
+KMDELAY EQU     0BB3Fh                  ; KM SET DELAY: H = the wait before a held key repeats, L = between repeats, in fiftieths of a second
+KMREPT  EQU     0BB39h                  ; KM SET REPEAT: B = 0FFh: the key A repeats when held
+TXTOUT  EQU     0BB5Ah                  ; TXT OUTPUT
+TXTMAT  EQU     0BBA8h                  ; TXT SET MATRIX
+TXTTAB  EQU     0BBABh                  ; TXT SET M TABLE: DE = the first character, HL = where the matrices go
+SCRMODE EQU     0BC0Eh                  ; SCR SET MODE
+SCRINK  EQU     0BC32h                  ; SCR SET INK: A = ink, B, C = its two colours
+SCRBORD EQU     0BC38h                  ; SCR SET BORDER
+CASOPEN EQU     0BC77h                  ; CAS IN OPEN
+CASCLOS EQU     0BC7Ah                  ; CAS IN CLOSE
+CASREAD EQU     0BC83h                  ; CAS IN DIRECT
+INITBK  EQU     0BCCEh                  ; KL INIT BACK
+FRAME   EQU     0BD19h                  ; MC WAIT FLYBACK
+KLTIME  EQU     0BD0Dh                  ; KL TIME PLEASE: DEHL = the firmware's clock, 300 a second
+KLSET   EQU     0BD10h                  ; KL TIME SET
+KMSCAN  EQU     0BDF4h                  ; KM SCAN KEYS
+RST38   EQU     0038h
+BUFFER  EQU     9E00h
+
+        MACRO   API N                   ; an engine call: every register goes in and comes out as the engine leaves it
+        call    ENTER
+        call    API_TAB + 3 * N
+        call    LEAVE
+        ENDM
+        MACRO   SAY WHAT
+        ld      hl,WHAT
+        call    PHRASE
+        ENDM
+
+        ORG     8100h
+START:  ld      de,0040h                ; RUN" has closed everything down: AMSDOS (ROM 7) must be woken before a file can be read
+        ld      hl,0ABFFh
+        ld      c,7
+        call    INITBK
+        ld      a,1
+        call    SCRMODE
+        ld      hl,INKS
+        xor     a
+.ink:   push    af
+        push    hl
+        ld      b,(hl)
+        ld      c,b
+        call    SCRINK
+        pop     hl
+        inc     hl
+        pop     af
+        inc     a
+        cp      4
+        jr      nz,.ink
+        ld      bc,0
+        call    SCRBORD
+        ld      hl,JOYSTICK             ; the joystick in the first socket gives the characters of the arrows and of COPY, and repeats as they do
+        ld      a,72
+.key:   ld      b,(hl)
+        push    af
+        push    hl
+        push    bc
+        call    KMTRANS
+        pop     bc
+        pop     hl
+        pop     af
+        inc     hl
+        push    af
+        push    hl
+        ld      b,0
+        cp      76
+        jr      nc,.fire
+        dec     b
+.fire:  call    KMREPT
+        pop     hl
+        pop     af
+        inc     a
+        cp      78
+        jr      nz,.key
+        ld      hl,20 * 256 + 6         ; a held key repeats after 20 looks at the keyboard, then every 6: eight squares a second
+        call    KMDELAY
+        ld      de,252
+        ld      hl,TABLE
+        call    TXTTAB
+        ld      a,252
+        ld      hl,LETTERS
+.letter: push   af
+        push    hl
+        call    TXTMAT
+        pop     hl
+        ld      de,8
+        add     hl,de
+        pop     af
+        inc     a
+        cp      255
+        jr      nz,.letter
+        SAY     T_FIGURE                ; the ten figures as the firmware draws them, kept for the clock
+        ld      hl,0C000h
+        ld      de,FIGURES
+.figure: ld     b,8
+        push    hl
+.line:  ld      a,(hl)
+        ld      (de),a
+        inc     de
+        inc     hl
+        ld      a,(hl)
+        ld      (de),a
+        inc     de
+        dec     hl
+        ld      a,h
+        add     a,8
+        ld      h,a
+        djnz    .line
+        pop     hl
+        inc     hl
+        inc     hl
+        ld      a,l
+        cp      20
+        jr      nz,.figure
+        SAY     T_LOAD
+        ld      hl,4000h                ; is there a second 64 KB? Two values at one address, one in each
+        ld      bc,7FC4h
+        out     (c),c
+        ld      (hl),55h
+        ld      c,0C0h
+        out     (c),c
+        ld      (hl),0AAh
+        ld      c,0C4h
+        out     (c),c
+        ld      a,(hl)
+        ld      c,0C0h
+        out     (c),c
+        cp      55h
+        ld      hl,T_SMALL
+        jp      nz,STOP
+        ld      hl,FILES
+.file:  ld      a,(hl)                  ; the RAM configuration, where to, the name
+        or      a
+        jr      z,.loaded
+        inc     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        push    de
+        push    af
+        push    hl
+        ld      b,10
+        ld      de,BUFFER
+        call    CASOPEN
+        pop     hl
+        jp      nc,FAILED
+        ld      de,10
+        add     hl,de
+        pop     af
+        ld      b,7Fh
+        out     (c),a
+        pop     de
+        push    hl
+        ex      de,hl
+        call    CASREAD
+        push    af
+        ld      bc,7FC0h
+        out     (c),c
+        call    CASCLOS
+        pop     af
+        pop     hl
+        jp      nc,FAILED
+        ld      a,'.'
+        call    TXTOUT
+        jr      .file
+.loaded:
+        ld      hl,RST38                ; the firmware's interrupt entry, to be put back after every engine call
+        ld      de,IRQ0
+        ld      bc,3
+        ldir
+        ld      a,50                    ; ticks a second: one of six interrupts (TICK)
+        ld      b,4                     ; our own list of banks: the table's
+        ld      c,1
+        ld      d,0C0h
+        ld      hl,TTBANK
+        API     0
+        ld      bc,(TIMER)              ; (its memory began with anything)
+        ld      (STARTED),bc
+        ld      (ENAME),hl
+NEWGAME: API    1
+        ld      hl,DIGITS               ; the clock starts again
+        ld      b,5
+        xor     a
+.zero:  ld      (hl),a
+        inc     hl
+        djnz    .zero
+        ld      hl,300
+        ld      (LEFTOF),hl
+        call    CATCHUP
+        call    KLTIME
+        ld      (MARKED),hl
+        ld      hl,0
+        ld      (NMOVE),hl
+        xor     a
+        ld      (LASTON),a
+        ld      (HAVE),a
+        call    FRAMES
+TURN:   call    IDLE
+        call    BOARD
+        call    ENDED
+        jr      nz,OVER
+        ld      a,(BUF + 64 + 32)       ; the side to move, 0 or 8: whose is it?
+        rrca
+        rrca
+        rrca
+        inc     a
+        ld      hl,SIDES
+        and     (hl)
+        jp      z,ENGINE
+        SAY     T_YOURS
+        call    ASK                     ; HL = where to go on; for MOVED B, C = from, to
+        jp      (hl)
+
+MOVED:  call    PROMO                   ; D = the piece a pawn becomes
+        push    bc
+        push    de
+        API     4
+        pop     de
+        pop     bc
+        jr      c,.no
+        call    NOTE
+        jr      TURN
+.no:    SAY     T_NO
+        call    PAUSE
+        jr      TURN
+
+OVER:   call    KEY
+        call    ORDER
+        jr      nz,OVER
+        jp      (hl)
+; BACK: back to the visitor's last move, half-move by half-move; one if the visitor has no side
+BACK:   API     5
+        jr      c,.done
+        ld      hl,(NMOVE)
+        dec     hl
+        ld      (NMOVE),hl
+        ld      de,BUF2
+        API     12
+        ld      a,(BUF2 + 64 + 32)
+        rrca
+        rrca
+        rrca
+        inc     a
+        ld      hl,SIDES
+        and     (hl)
+        jr      nz,.done
+        ld      a,(hl)
+        or      a
+        jr      nz,BACK
+.done:  call    LIST
+        jp      TURN
+SWAP:   ld      hl,SIDES
+        ld      a,(hl)
+        inc     a
+        and     3
+        ld      (hl),a
+        call    SHOWSID
+        jp      TURN
+LANGUAGE: ld    hl,(LANG)               ; English, German, and all is written anew
+        ld      a,h
+        or      l
+        ld      hl,0
+        jr      nz,.set
+        ld      hl,G_FIRST - T_FIRST
+.set:   ld      (LANG),hl
+        xor     a
+        ld      (LASTON),a
+        call    FRAMES
+        call    LIST
+        ld      a,(HAVE)
+        or      a
+        call    nz,FACTS
+        jp      TURN
+LEVEL:  ld      a,(LEV)
+        inc     a
+        and     3
+        ld      (LEV),a
+        call    SHOWLEV
+        jp      TURN
+
+ENGINE: ld      a,(SIDES)               ; the machine against itself: between two moves it listens
+        or      a
+        jr      nz,.go
+        call    KMREAD
+        jr      nc,.go
+        call    CAPITAL
+        call    ORDER
+        jr      nz,.go
+        jp      (hl)
+.go:    SAY     T_THINK
+        ld      a,(LEV)
+        add     a,a
+        ld      e,a
+        ld      d,0
+        ld      hl,TIMES
+        add     hl,de
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        ex      de,hl
+        ld      b,h                     ; the soft limit: half of the hard one
+        ld      c,l
+        srl     b
+        rr      c
+        ld      de,0                    ; no limit of positions
+        ld      a,4                     ; (bit 2: BC holds)
+        API     6
+        ld      de,RES
+        ld      bc,38
+        ldir
+        call    CATCHUP
+        ld      a,1
+        ld      (HAVE),a
+        call    FACTS
+        ld      bc,(RES)
+        ld      a,b                     ; from, to
+        ld      b,c
+        ld      c,a
+        ld      a,(RES + 2)
+        and     7
+        ld      d,a
+        push    bc
+        push    de
+        API     4
+        pop     de
+        pop     bc
+        call    NOTE
+        jp      TURN
+
+; PROMO: D = 7 5 6 2 (queen, bishop, rook, knight) for the move B, C if a pawn reaches the last rank, else 0. Keeps BC
+PROMO:  ld      d,0
+        ld      hl,BUF
+        ld      a,b
+        call    MANAT
+        and     7
+        dec     a
+        ret     nz
+        ld      a,c
+        and     70h
+        jr      z,.ask
+        cp      70h
+        ret     nz
+.ask:   push    bc
+        SAY     T_PROMO
+        pop     bc
+.key:   call    KEY
+        cp      0Dh
+        ld      d,7
+        ret     z
+        push    af
+        ld      hl,T_KINDS
+        ld      de,(LANG)
+        add     hl,de
+        pop     af
+        cp      (hl)
+        ld      d,7
+        ret     z
+        inc     hl
+        cp      (hl)
+        ld      d,6
+        ret     z
+        inc     hl
+        cp      (hl)
+        ld      d,5
+        ret     z
+        inc     hl
+        cp      (hl)
+        ld      d,2
+        ret     z
+        jr      .key
+; MANAT: A = the man on the 0x88 square A of the board at HL. Clobbers HL
+MANAT:  push    de
+        ld      e,a
+        and     70h
+        rrca
+        ld      d,a
+        ld      a,e
+        and     7
+        or      d
+        ld      e,a
+        ld      d,0
+        add     hl,de
+        ld      a,(hl)
+        pop     de
+        ret
+
+; ---- the engine's world and the firmware's -------------------------------------------------------------------------------------------------
+; The firmware keeps BC' and the carry of AF' for its interrupts (manual, appendix XI), and the engine uses the second register set. So the
+; firmware's two are kept here while the engine works, and the interrupt goes through TICK. ENTER and LEAVE keep all registers.
+ENTER:  di
+        push    hl
+        push    af
+        ex      af,af'
+        push    af
+        pop     hl
+        ld      (AF2),hl
+        ex      af,af'
+        exx
+        ld      (BC2),bc
+        exx
+        ld      a,0C3h
+        ld      (RST38),a
+        ld      hl,TICK
+        ld      (RST38 + 1),hl
+        pop     af
+        pop     hl
+        ei
+        ret
+LEAVE:  di
+        push    hl
+        push    af
+        ld      a,(IRQ0)
+        ld      (RST38),a
+        ld      hl,(IRQ0 + 1)
+        ld      (RST38 + 1),hl
+        exx
+        ld      bc,(BC2)
+        exx
+        ld      hl,(AF2)
+        push    hl
+        ex      af,af'
+        pop     af
+        ex      af,af'
+        pop     af
+        pop     hl
+        ei
+        ret
+; TICK: the gate array asks 300 times a second. Every sixth time the engine's clock gets its tick and the firmware looks at the keyboard, so
+; what is typed meanwhile waits in its buffer (KM SCAN KEYS: interrupts off, all four register pairs lost, the lower ROM in). The firmware's
+; whole interrupt would cost 12 % of the thinking time, this costs about 5 (measured). Its clock is put right after the search (CATCHUP).
+; On the engine's stack lie four bytes, on ours, which no bank covers, the rest.
+TICK:   push    af
+        ld      a,(SIXTH)
+        dec     a
+        jr      z,.sixth
+        ld      (SIXTH),a
+        pop     af
+        ei
+        ret
+.sixth: ld      a,6
+        ld      (SIXTH),a
+        ld      (SPKEEP),sp
+        ld      sp,TICKSP
+        push    hl
+        push    de
+        push    bc
+        ld      hl,(TIMER)
+        inc     hl
+        ld      (TIMER),hl
+        ld      hl,-6                   ; the clock on the screen
+        call    CLOCK
+        exx
+        push    bc
+        push    de
+        push    hl
+        ld      bc,(BC2)                ; the ROMs' state as the firmware left it, with the lower ROM in (bit 2 clear)
+        res     2,c
+        out     (c),c
+        exx
+        ex      af,af'
+        push    af
+        xor     a                       ; carry' clear, as outside the firmware's interrupt
+        ex      af,af'
+        call    KMSCAN
+        ex      af,af'
+        pop     af
+        ex      af,af'
+        exx
+        ld      bc,(BC2)
+        out     (c),c
+        pop     hl
+        pop     de
+        pop     bc
+        exx
+        pop     bc
+        pop     de
+        pop     hl
+        ld      sp,(SPKEEP)
+        pop     af
+        ei
+        ret
+; CATCHUP: the firmware's clock gets the ticks the engine's has counted since the last time, six for one
+CATCHUP: ld     hl,(TIMER)
+        ld      de,(STARTED)
+        or      a
+        sbc     hl,de
+        ld      d,h
+        ld      e,l
+        ld      hl,(TIMER)
+        ld      (STARTED),hl
+        ld      h,d
+        ld      l,e
+        add     hl,hl
+        add     hl,de
+        add     hl,hl
+        push    hl
+        ld      de,(MARKED)             ; CLOCK has had these from TICK
+        add     hl,de
+        ld      (MARKED),hl
+        call    KLTIME
+        pop     bc
+        add     hl,bc
+        jr      nc,.n
+        inc     de
+.n:     jp      KLSET
+; IDLE: the clock on the screen gets what the firmware has counted since the last time. Keeps BC, DE, HL
+IDLE:   push    hl
+        push    de
+        push    bc
+        call    KLTIME
+        ld      de,(MARKED)
+        ld      (MARKED),hl
+        ex      de,hl
+        or      a
+        sbc     hl,de                   ; the time gone, negative
+        call    nz,CLOCK
+        pop     bc
+        pop     de
+        pop     hl
+        ret
+; CLOCK: HL = minus the interrupts gone. The machine has 4,000,000 / 79,872 pictures a second and six interrupts in each, 300.48; so a second is
+; 300 of them or 301 in turn. Clobbers AF, BC, DE, HL
+CLOCK:  ld      de,(LEFTOF)
+        add     hl,de
+        ld      (LEFTOF),hl
+.more:  ld      a,h
+        or      a
+        ret     p
+        ld      a,(DIGITS)              ; the second's last digit
+        and     1
+        ld      e,a
+        ld      d,0
+        add     hl,de
+        ld      de,300
+        add     hl,de
+        ld      (LEFTOF),hl
+        ld      hl,DIGITS
+        ld      de,LIMITS
+.digit: inc     (hl)
+        ld      a,(de)
+        cp      (hl)
+        jr      nz,.show
+        ld      (hl),0
+        inc     hl
+        inc     de
+        jr      .digit
+.show:  call    SHOWCLK
+        ld      hl,(LEFTOF)
+        jr      .more
+LIMITS: DB      10,6,10,6,10,255        ; seconds, tens, minutes, tens, hours
+; SHOWCLK: the five digits straight into the screen, so that the interrupt can do it too
+SHOWCLK: ld     a,(CLOCKON)
+        or      a
+        ret     z
+        ld      de,DIGITS
+        ld      hl,CLOCKAT + 12
+        call    .two
+        call    .two
+.one:   ld      a,(de)
+        inc     de
+        push    de
+        push    hl
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      e,a
+        ld      d,0
+        ex      de,hl
+        ld      bc,FIGURES
+        add     hl,bc
+        ex      de,hl
+        ld      b,8
+.row:   ld      a,(de)
+        ld      (hl),a
+        inc     de
+        inc     hl
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        dec     hl
+        ld      a,h
+        add     a,8
+        ld      h,a
+        djnz    .row
+        pop     hl
+        pop     de
+        dec     hl
+        dec     hl
+        ret
+.two:   call    .one
+        call    .one
+        dec     hl                      ; past the colon
+        dec     hl
+        ret
+
+; ---- keys ------------------------------------------------------------------------------------------------------------------------------------
+KEY:    call    IDLE
+        push    bc
+        push    de
+        push    hl
+        call    CATCHUP
+        pop     hl
+        pop     de
+        pop     bc
+        push    hl                      ; A = the next key, letters as capitals. Keeps BC, DE, HL
+        jr      .w
+.idle:  call    IDLE
+.w:     call    KMREAD
+        jr      nc,.idle
+        pop     hl
+CAPITAL: cp     'a'
+        ret     c
+        cp      'z' + 1
+        ret     nc
+        sub     20h
+        ret
+; ORDER: Z and HL = the routine if the key A is one of the five orders
+ORDER:  ld      hl,NEWGAME
+        cp      'N'
+        ret     z
+        ld      hl,LANGUAGE
+        cp      'O'
+        ret     z
+        ld      hl,BACK
+        cp      'T'
+        ret     z
+        ld      hl,SWAP
+        cp      'S'
+        ret     z
+        ld      hl,LEVEL
+        cp      'L'
+        ret
+; ASK: the visitor's move by the cursor keys with ENTER, COPY or space, or typed (E2E4). HL = where to go on, B, C = from, to
+ASK:    xor     a
+        ld      (HALF),a
+        call    CURSOR
+.key:   call    KEY
+        cp      0F0h
+        jr      c,.typed
+        cp      0F4h
+        jr      nc,.key
+        push    af
+        call    CURSOR                  ; away
+        pop     af
+        ld      hl,CUR
+        sub     0F0h
+        ld      b,10h
+        jr      z,.step
+        ld      b,0F0h
+        dec     a
+        jr      z,.step
+        ld      b,0FFh
+        dec     a
+        jr      z,.step
+        ld      b,1
+.step:  ld      a,(hl)                  ; past an edge it comes in at the other end of the same rank or file
+        add     a,b
+        and     77h
+        bit     0,b                     ; (sideways the steps are 1 and 0FFh, upwards 10h and 0F0h)
+        jr      z,.new
+        and     7
+        ld      b,a
+        ld      a,(hl)
+        and     70h
+        or      b
+.new:   ld      (hl),a
+        call    CURSOR
+        jr      .key
+.typed: cp      ' '
+        jr      z,.take
+        cp      0Dh
+        jr      z,.take
+        cp      0E0h                    ; COPY
+        jr      z,.take
+        call    ORDER
+        jr      z,.order
+        ld      c,a
+        sub     'A'
+        cp      8
+        jr      nc,.rank
+        ld      (FILE),a
+        jp      .key
+.rank:  ld      a,c
+        sub     '1'
+        cp      8
+        jp      nc,.key
+        add     a,a
+        add     a,a
+        add     a,a
+        add     a,a
+        ld      hl,FILE
+        add     a,(hl)
+        push    af
+        call    CURSOR
+        pop     af
+        ld      (CUR),a
+        call    CURSOR
+.take:  ld      a,(HALF)
+        or      a
+        jr      nz,.to
+        inc     a
+        ld      (HALF),a
+        ld      a,(CUR)
+        ld      (FROM),a
+        ld      b,a
+        call    CHOSEN
+        jp      .key
+.to:    ld      a,(CUR)
+        ld      c,a
+        ld      a,(FROM)
+        ld      b,a
+        call    CHOSEN
+        call    CURSOR
+        ld      a,(FROM)
+        ld      b,a
+        cp      c
+        jp      z,ASK                   ; the same square again: chosen by mistake
+        ld      hl,MOVED
+        ret
+.order: push    hl                      ; the frames away first: BOARD draws only what has changed
+        call    CURSOR
+        ld      a,(HALF)
+        or      a
+        ld      a,(FROM)
+        ld      b,a
+        call    nz,CHOSEN
+        pop     hl
+        ret
+PAUSE:  ld      b,60
+.f:     push    bc
+        call    FRAME
+        pop     bc
+        djnz    .f
+        ret
+
+; ---- the board --------------------------------------------------------------------------------------------------------------------------------
+BOARD:  call    LAST                    ; the last move's corners away
+        ld      de,BUF
+        API     12
+        ld      c,0                     ; every square that shows something else
+.sq:    ld      b,0
+        ld      hl,BUF
+        add     hl,bc
+        ld      a,(hl)
+        ld      hl,SHOWN
+        add     hl,bc
+        cp      (hl)
+        jr      z,.same
+        ld      (hl),a
+        push    bc
+        call    SQUARE
+        pop     bc
+.same:  inc     c
+        ld      a,c
+        cp      64
+        jr      nz,.sq
+        ld      hl,(NMOVE)
+        ld      a,h
+        or      l
+        ret     z
+        dec     hl
+        call    MOVEAT
+        ld      a,(hl)
+        inc     hl
+        ld      h,(hl)
+        ld      l,a
+        ld      (LASTMV),hl
+        ld      a,1
+        ld      (LASTON),a
+        jr      LASTX
+; LAST: takes the corners of the last move away, if they are there; LASTX: draws them or takes them away
+LAST:   ld      hl,LASTON
+        ld      a,(hl)
+        ld      (hl),0
+        or      a
+        ret     z
+LASTX:  ld      hl,(LASTMV)
+        push    hl
+        ld      b,l
+        ld      de,CORNERS
+        call    MARK
+        pop     hl
+        ld      b,h
+        ld      de,CORNERS
+        jp      MARK
+; MOVEAT: HL = the half-move HL's place in the list. Clobbers DE
+MOVEAT: ld      d,h
+        ld      e,l
+        add     hl,hl
+        add     hl,de
+        ld      de,MOVES
+        add     hl,de
+        ret
+; WHERE: HL = the screen byte of the square C's (8 x rank + file) upper left corner. A square is 6 bytes by 24 lines. Keeps BC, DE
+WHERE:  push    de
+        ld      a,c
+        and     38h
+        xor     38h                     ; 8 x the rank from above
+        ld      l,a
+        ld      h,0                     ; three rows of 80 bytes a rank: 240 x the rank = 30 x this
+        add     hl,hl
+        ld      d,h
+        ld      e,l                     ; 2 x
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl                   ; 32 x
+        or      a
+        sbc     hl,de
+        ld      a,c
+        and     7
+        ld      e,a
+        add     a,a
+        add     a,e
+        add     a,a
+        add     a,2
+        ld      e,a
+        ld      d,0C0h
+        add     hl,de
+        pop     de
+        ret
+; DOWN: HL one line lower
+DOWN:   ld      a,h
+        add     a,8
+        ld      h,a
+        ret     nc
+        ld      de,0C050h
+        add     hl,de
+        ret
+; SQUARE: the square C with the man A
+SQUARE: ld      (MAN),a
+        ld      a,c                     ; a1 is dark: rank + file even
+        rrca
+        rrca
+        rrca
+        xor     c
+        rrca
+        ld      a,0FFh                  ; dark: pen 3
+        jr      nc,.dark
+        ld      a,0Fh                   ; light: pen 2
+.dark:  ld      (PAPER),a
+        call    WHERE
+        push    hl
+        ld      b,24
+.line:  push    bc
+        push    hl
+        ld      a,(PAPER)
+        ld      b,6
+.b:     ld      (hl),a
+        inc     hl
+        djnz    .b
+        pop     hl
+        call    DOWN
+        pop     bc
+        djnz    .line
+        pop     hl
+        ld      a,(MAN)
+        or      a
+        ret     z
+        inc     hl                      ; four lines and four points in
+        ld      de,2000h
+        add     hl,de
+        ld      e,a                     ; types 1-7 white, 9-15 black: 128 bytes each
+        dec     e
+        cp      9
+        jr      c,.white
+        dec     e
+.white: push    hl
+        ld      d,0
+        ex      de,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      de,PIECES
+        add     hl,de
+        ex      de,hl
+        pop     hl
+        ld      b,16
+.row:   push    bc
+        push    hl
+        ld      b,4
+.m:     ld      a,(de)
+        and     (hl)
+        ld      c,a
+        inc     de
+        ld      a,(de)
+        or      c
+        ld      (hl),a
+        inc     de
+        inc     hl
+        djnz    .m
+        pop     hl
+        push    de
+        call    DOWN
+        pop     de
+        pop     bc
+        djnz    .row
+        ret
+; Frames in a square, by exclusive or, so a second time takes them away: CURSOR the white one around CUR; CHOSEN the black one around B; MARK
+; the one at DE around B (0x88): FFh for white or 0Fh for black, as on a light square; then six bytes each for its two lines above and below, the four next to
+; them, and the rest. A light square's pen is 2, a dark one's 3, so white (1) differs from them by 3 and 2, black (0) by 2 and 3. Keep BC
+CURSOR: ld      a,(CUR)
+        ld      b,a
+        ld      de,WHOLE
+        jr      MARK
+CHOSEN: ld      de,WHOLEB
+MARK:   push    bc
+        ld      a,b                     ; 0x88 to 8 x rank + file
+        and     70h
+        rrca
+        ld      c,a
+        ld      a,b
+        and     7
+        or      c
+        ld      c,a
+        ld      a,(de)
+        inc     de
+        ld      b,a
+        ld      a,c
+        rrca
+        rrca
+        rrca
+        xor     c
+        rrca
+        ld      a,b
+        jr      c,.set                  ; a light square
+        xor     0F0h
+.set:   ld      (PAPER),a
+        call    WHERE
+        ld      b,24
+.line:  push    bc
+        push    hl
+        push    de
+        ld      a,b
+        cp      23
+        jr      nc,.go
+        cp      3
+        jr      c,.go
+        ld      a,6
+        add     a,e
+        ld      e,a
+        jr      nc,.c1
+        inc     d
+.c1:    ld      a,b
+        cp      19
+        jr      nc,.go
+        cp      7
+        jr      c,.go
+        ld      a,6
+        add     a,e
+        ld      e,a
+        jr      nc,.go
+        inc     d
+.go:    ld      b,6
+        ld      a,(PAPER)
+        ld      c,a
+.f:     ld      a,(de)
+        and     c
+        xor     (hl)
+        ld      (hl),a
+        inc     de
+        inc     hl
+        djnz    .f
+        pop     de
+        pop     hl
+        push    de
+        call    DOWN
+        pop     de
+        pop     bc
+        djnz    .line
+        pop     bc
+        ret
+WHOLE:  DB      0FFh
+        DB      0FFh,0FFh,0FFh,0FFh,0FFh,0FFh, 0CCh,0,0,0,0,33h, 0CCh,0,0,0,0,33h
+WHOLEB: DB      0Fh
+        DB      0FFh,0FFh,0FFh,0FFh,0FFh,0FFh, 0CCh,0,0,0,0,33h, 0CCh,0,0,0,0,33h
+CORNERS: DB     0FFh
+        DB      0FFh,0CCh,0,0,33h,0FFh, 0CCh,0,0,0,0,33h, 0,0,0,0,0,0
+
+; ---- the panel --------------------------------------------------------------------------------------------------------------------------------
+FRAMES: xor     a
+        ld      (CLOCKON),a
+        SAY     T_PAGE
+        SAY     T_CLOCK
+        ld      a,1
+        ld      (CLOCKON),a
+        call    SHOWCLK
+        ld      hl,SHOWN                ; nothing is shown yet
+        ld      b,64
+.s:     ld      (hl),0FFh
+        inc     hl
+        djnz    .s
+        ld      b,8                     ; the ranks' numbers
+.r:     ld      a,31
+        call    TXTOUT
+        ld      a,1
+        call    TXTOUT
+        ld      a,8
+        sub     b
+        ld      c,a
+        add     a,a
+        add     a,c
+        add     a,2
+        call    TXTOUT
+        ld      a,b
+        add     a,'0'
+        call    TXTOUT
+        djnz    .r
+        call    SHOWSID
+SHOWLEV: SAY    T_LEV
+        ld      a,(LEV)
+        ld      hl,LEVN
+PICK:   add     a,a                     ; the text A of those at HL, eight bytes each
+        add     a,a
+        add     a,a
+        ld      e,a
+        ld      d,0
+        add     hl,de
+        jr      PRINT
+PHRASE: ld      de,(LANG)               ; the text HL in the language chosen: the second block of texts is built as the first
+        add     hl,de
+PRINT:  ld      a,(hl)                  ; the text at HL up to 0FFh
+        inc     hl
+        inc     a
+        ret     z
+        dec     a
+        call    TXTOUT
+        jr      PRINT
+SHOWSID: SAY    T_SIDES
+        ld      a,(SIDES)
+        ld      hl,T_SIDEN
+        ld      de,(LANG)
+        add     hl,de
+        jr      PICK
+; NOTE: the move B, C with the promotion D into the list, three bytes: from, to, and the sign to show: - x, O castling, or the new piece.
+; BUF is still the board before the move
+NOTE:   ld      a,d
+        or      a
+        jr      z,.plain
+        ld      hl,PIECEN - 2
+        ld      e,d
+        ld      d,0
+        add     hl,de
+        ld      e,(hl)
+        ld      hl,BUF                  ; a promotion only if it was a pawn's
+        ld      a,b
+        call    MANAT
+        and     7
+        dec     a
+        jr      z,.put
+.plain: ld      hl,BUF
+        ld      a,b
+        call    MANAT
+        and     7
+        ld      d,a                     ; the kind
+        ld      hl,BUF
+        ld      a,c
+        call    MANAT
+        ld      e,'x'
+        or      a
+        jr      nz,.put
+        ld      e,'-'
+        ld      a,b
+        xor     c
+        and     7
+        jr      z,.put
+        dec     d
+        jr      nz,.king
+        ld      e,'x'                   ; a pawn to an empty square of another file: en passant
+        jr      .put
+.king:  ld      a,d
+        cp      2
+        jr      nz,.put
+        ld      a,b
+        sub     c
+        and     0Fh
+        cp      2
+        jr      z,.castle
+        cp      14
+        jr      nz,.put
+.castle: ld     e,'O'
+.put:   ld      a,e
+        ld      hl,(NMOVE)
+        push    hl
+        call    MOVEAT
+        ld      (hl),b
+        inc     hl
+        ld      (hl),c
+        inc     hl
+        ld      (hl),a
+        pop     hl
+        inc     hl
+        ld      (NMOVE),hl
+; LIST: the last seven moves of both sides
+LIST:   ld      hl,(NMOVE)
+        inc     hl
+        srl     h
+        rr      l                       ; moves begun
+        ld      de,-7
+        add     hl,de
+        jr      c,.from
+        ld      hl,0
+.from:  ld      (LINE),hl
+        ld      b,7
+.line:  ld      a,31
+        call    TXTOUT
+        ld      a,26
+        call    TXTOUT
+        ld      a,15
+        sub     b
+        call    TXTOUT
+        ld      hl,(LINE)
+        add     hl,hl
+        ld      de,(NMOVE)
+        or      a
+        sbc     hl,de
+        jr      nc,.empty
+        ld      hl,(LINE)
+        inc     hl
+        ld      e,3
+        call    NUM
+        ld      hl,(LINE)
+        add     hl,hl
+        call    HALFM
+        ld      hl,(LINE)
+        add     hl,hl
+        inc     hl
+        call    HALFM
+        ld      hl,(LINE)
+        inc     hl
+        ld      (LINE),hl
+        jr      .next
+.empty: ld      hl,T_BLANK
+        call    PRINT
+.next:  djnz    .line
+        ret
+; HALFM: a space and the half-move HL from the list in five places, or blanks. Keeps BC
+HALFM:  ld      a,' '
+        call    TXTOUT
+        ld      de,(NMOVE)
+        or      a
+        sbc     hl,de
+        ld      de,T_FIVE
+        jr      nc,.text
+        ld      de,(NMOVE)
+        add     hl,de
+        call    MOVEAT
+        inc     hl
+        inc     hl
+        ld      a,(hl)
+        dec     hl
+        cp      'O'
+        jr      z,.castle
+        ld      e,a
+        dec     hl
+        call    .sq
+        inc     hl
+        ld      a,e
+        cp      'A'                     ; a capital: the new piece comes last
+        jr      c,.mid
+        cp      'Z' + 1
+        jr      nc,.mid
+        call    .sq
+        push    bc                      ; the letter in the language chosen
+        ld      hl,PIECEQ
+        ld      bc,4
+        ld      a,e
+        cpir
+        ld      hl,T_KINDS + 3
+        or      a
+        sbc     hl,bc
+        ld      de,(LANG)
+        add     hl,de
+        ld      a,(hl)
+        pop     bc
+        jp      TXTOUT
+.mid:   call    TXTOUT
+.sq:    ld      a,(hl)
+        and     7
+        add     a,'a'
+        call    TXTOUT
+        ld      a,(hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        and     7
+        add     a,'1'
+        jp      TXTOUT
+.castle: ld     a,(hl)
+        and     7
+        cp      6
+        ld      de,T_SHORT
+        jr      z,.text
+        ld      de,T_LONG
+.text:  ex      de,hl
+        jp      PRINT
+; NUM3: A as three places. Clobbers DE, HL
+NUM3:   ld      l,a
+        ld      h,0
+        ld      e,3
+; NUM: HL right-justified in E places
+NUM:    push    bc
+        ld      a,e
+        and     7Fh
+        ld      b,a
+        ld      d,0                     ; the digits, from the last
+.d:     push    bc
+        call    DIV10
+        pop     bc
+        push    af
+        djnz    .d
+        ld      a,e
+        and     7Fh
+        ld      b,a
+        ld      c,0                     ; 1 once a digit has come
+.o:     pop     af
+        or      a
+        jr      nz,.dig
+        bit     0,c
+        jr      nz,.dig
+        ld      a,b
+        dec     a
+        jr      z,.dig0
+        ld      a,' '
+        bit     7,e                     ; bit 7 of E: no blanks in front
+        jr      z,.put
+        jr      .none
+.dig0:  xor     a
+.dig:   ld      c,1
+        add     a,'0'
+.put:   call    TXTOUT
+.none:  djnz    .o
+        pop     bc
+        ret
+DIV10:  ld      b,16                    ; HL = HL / 10, A = the rest
+        xor     a
+.b:     add     hl,hl
+        rla
+        cp      10
+        jr      c,.n
+        sub     10
+        inc     l
+.n:     djnz    .b
+        ret
+; FACTS: what the last search found: depth, value for the engine's side, time
+FACTS:  SAY     T_DEPTH
+        ld      a,(RES + 5)
+        call    NUM3
+        SAY     T_VALUE
+        ld      hl,(RES + 3)
+        ld      de,8000h
+        or      a
+        sbc     hl,de
+        ld      c,'+'
+        jp      p,.plus
+        ex      de,hl
+        ld      hl,0
+        or      a
+        sbc     hl,de
+        ld      c,'-'
+.plus:  ld      a,c
+        call    TXTOUT
+        ld      a,h
+        cp      17h                     ; from 5,888 on: a mate is seen (7,000 less the half-moves to it)
+        jr      c,.points
+        SAY     T_FORCED
+        jr      .time
+.points: ld     b,0
+.pawn:  ld      de,100                  ; pawns and hundredths
+        or      a
+        sbc     hl,de
+        jr      c,.rest
+        inc     b
+        jr      .pawn
+.rest:  add     hl,de
+        push    hl
+        ld      l,b
+        ld      h,0
+        ld      e,83h
+        call    NUM
+        ld      a,'.'
+        call    TXTOUT
+        pop     hl
+        call    DIV10
+        push    af
+        ld      a,l
+        add     a,'0'
+        call    TXTOUT
+        pop     af
+        add     a,'0'
+        call    TXTOUT
+        ld      hl,T_TWO
+        call    PRINT
+.time:  SAY     T_TIME
+        ld      hl,(RES + 11)           ; fiftieths of a second, to the nearest second
+        ld      de,25
+        add     hl,de
+        ld      de,50
+        ld      b,0
+.sec:   or      a
+        sbc     hl,de
+        jr      c,.s
+        inc     b
+        jr      .sec
+.s:     ld      a,b
+        call    NUM3
+        ld      a,'s'
+        jp      TXTOUT
+; ENDED: NZ and the word if the game is over; else a check is shown
+ENDED:  API     7
+        ld      c,a
+        SAY     T_CLEAR
+        ld      hl,ENDS
+        ld      b,5
+        srl     c
+        jr      nc,.next
+        push    hl
+        push    bc
+        SAY     T_CHECK
+        pop     bc
+        pop     hl
+.next:  ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        srl     c
+        jr      c,.over
+        djnz    .next
+        ld      hl,(NMOVE)
+        ld      de,MAXNP
+        or      a
+        sbc     hl,de
+        ld      de,T_FULL
+        ld      b,0
+        jr      nc,.over
+        xor     a
+        ld      (SAID),a
+        ret
+.over:  ld      a,6                     ; how it ended: 1 to 5 as ENDS, 6 the record's end
+        sub     b
+        ld      (SAID),a
+        ex      de,hl
+        call    PHRASE
+        or      1
+        ret
+ENDS:   DW      T_MATE,T_STALE,T_FIFTY,T_THREE,T_FEW
+
+FAILED: ld      hl,T_FAIL
+STOP:   call    PRINT
+.stop:  jr      .stop
+
+INKS:   DB      0,26,25,15              ; black; bright white; the light squares pastel yellow; the dark ones orange
+TTBANK: DB      0C6h
+JOYSTICK: DB    0F0h,0F1h,0F2h,0F3h,0E0h,0E0h ; the keys 72 to 77 (manual, appendix I): up, down, left, right, fire 2, fire 1
+FILES:  DB      0C0h
+        DW      0100h
+        DB      "ENGINE.BIN"
+        DB      0C4h
+        DW      4000h
+        DB      "NET1  .BIN"
+        DB      0C5h
+        DW      4000h
+        DB      "NET2  .BIN"
+        DB      0C7h
+        DW      4000h
+        DB      "CACHE .BIN"
+        DB      0
+TIMES:  DW      250,500,1500,3000       ; fiftieths of a second at most
+LEVN:   DB      " 5 s  ",0FFh,0,"10 s  ",0FFh,0,"30 s  ",0FFh,0,"60 s  ",0FFh,0
+PIECEQ: DB      "QRBN"                  ; as T_KINDS
+PIECEN: DB      "N  BRQ"                ; the engine's types 2 to 7
+LEV:    DB      0
+SIDES:  DB      1                       ; bit 0: the visitor has White; bit 1: Black
+        MACRO   AT X, Y
+        DB      31,X,Y
+        ENDM
+T_SMALL: AT     7,20
+        DB      "This program needs 128 KB.",0FFh
+T_FIGURE: DB    15,1
+        AT      1,1
+        DB      "0123456789",0FFh
+T_LOAD: DB      12
+        AT      14,12
+        DB      "CalcSim Chess"
+        AT      14,14
+        DB      "loading"
+        AT      11,16
+        DB      "alpha 1, 30 Dec 2026"
+        AT      14,17
+        DB      0FFh
+; The texts, English and German, each with its place; both blocks are built alike, byte for byte (PHRASE)
+T_FIRST:
+T_KINDS:
+        DB      "QRBN"
+        DB      0FFh
+T_PAGE:
+        DB      12,15,1
+        AT      27,1
+        DB      "CalcSim Chess"
+        AT      27,2
+        DB      15,2,"CPC, Xaver V"
+        AT      27,3
+        DB      "alpha 1,"
+        AT      27,4
+        DB      "30 Dec 2026"
+        DB      15,1
+        AT      3,25
+        DB      "a  b  c  d  e  f  g  h"
+        AT      27,21
+        DB      15,2,"O Deutsch"
+        AT      27,22
+        DB      "Arrows, ENTER"
+        AT      27,23
+        DB      "N new T back  "
+        AT      27,24
+        DB      "S side L level"
+        DB      15,1
+        DB      0FFh
+T_CLOCK:
+        AT      27,7
+        DB      "Clock  0:00:00"
+        DB      0FFh
+T_LEV:
+        AT      27,5
+        DB      "Level   "
+        DB      0FFh
+T_SIDES:
+        AT      27,6
+        DB      "You    "
+        DB      0FFh
+T_SIDEN:
+        DB      "none   "
+        DB      0FFh
+        DB      "White  "
+        DB      0FFh
+        DB      "Black  "
+        DB      0FFh
+        DB      "both   "
+        DB      0FFh
+T_YOURS:
+        AT      27,20
+        DB      "Your move   "
+        DB      0FFh
+T_THINK:
+        AT      27,20
+        DB      "Thinking    "
+        DB      0FFh
+T_NO:
+        AT      27,20
+        DB      "Not legal   "
+        DB      0FFh
+T_PROMO:
+        AT      27,20
+        DB      "Q, R, B or N "
+        DB      0FFh
+T_MATE:
+        AT      27,20
+        DB      "Checkmate   "
+        DB      0FFh
+T_STALE:
+        AT      27,20
+        DB      "Stalemate   "
+        DB      0FFh
+T_FIFTY:
+        AT      27,20
+        DB      "50-move draw"
+        DB      0FFh
+T_THREE:
+        AT      27,20
+        DB      "Repetition  "
+        DB      0FFh
+T_FEW:
+        AT      27,20
+        DB      "Draw        "
+        DB      0FFh
+T_FULL:
+        AT      27,20
+        DB      "Record full "
+        DB      0FFh
+T_CHECK:
+        AT      27,19
+        DB      "Check "
+        DB      0FFh
+T_CLEAR:
+        AT      27,19
+        DB      "      "
+        DB      0FFh
+T_DEPTH:
+        AT      27,16
+        DB      "Depth "
+        DB      0FFh
+T_VALUE:
+        AT      27,17
+        DB      "Value "
+        DB      0FFh
+T_FORCED:
+        DB      "mate   "
+        DB      0FFh
+T_TIME:
+        AT      27,18
+        DB      "Time  "
+        DB      0FFh
+T_FAIL:
+        AT      5,18
+        DB      "A file could not be read."
+        DB      0FFh
+T_LAST:
+G_FIRST:
+G_KINDS:
+        DB      "DTLS"
+        DB      0FFh
+G_PAGE:
+        DB      12,15,1
+        AT      27,1
+        DB      "CalcSim Chess"
+        AT      27,2
+        DB      15,2,"CPC, Xaver V"
+        AT      27,3
+        DB      "alpha 1,"
+        AT      27,4
+        DB      "30 Dec 2026"
+        DB      15,1
+        AT      3,25
+        DB      "a  b  c  d  e  f  g  h"
+        AT      27,21
+        DB      15,2,"O English"
+        AT      27,22
+        DB      "Pfeile, ENTER"
+        AT      27,23
+        DB      "N neu T zur",254,"ck"
+        AT      27,24
+        DB      "S Seite L Zeit"
+        DB      15,1
+        DB      0FFh
+G_CLOCK:
+        AT      27,7
+        DB      "Uhr    0:00:00"
+        DB      0FFh
+G_LEV:
+        AT      27,5
+        DB      "Stufe   "
+        DB      0FFh
+G_SIDES:
+        AT      27,6
+        DB      "Sie    "
+        DB      0FFh
+G_SIDEN:
+        DB      "keine  "
+        DB      0FFh
+        DB      "Wei",252,"   "
+        DB      0FFh
+        DB      "Schwarz"
+        DB      0FFh
+        DB      "beide  "
+        DB      0FFh
+G_YOURS:
+        AT      27,20
+        DB      "Ihr Zug     "
+        DB      0FFh
+G_THINK:
+        AT      27,20
+        DB      "Rechnet     "
+        DB      0FFh
+G_NO:
+        AT      27,20
+        DB      "Unzul",253,"ssig  "
+        DB      0FFh
+G_PROMO:
+        AT      27,20
+        DB      "D, T, L, S ? "
+        DB      0FFh
+G_MATE:
+        AT      27,20
+        DB      "Schachmatt  "
+        DB      0FFh
+G_STALE:
+        AT      27,20
+        DB      "Patt        "
+        DB      0FFh
+G_FIFTY:
+        AT      27,20
+        DB      "50 Z",254,"ge: 1/2"
+        DB      0FFh
+G_THREE:
+        AT      27,20
+        DB      "Wiederholung"
+        DB      0FFh
+G_FEW:
+        AT      27,20
+        DB      "Remis       "
+        DB      0FFh
+G_FULL:
+        AT      27,20
+        DB      "Liste voll  "
+        DB      0FFh
+G_CHECK:
+        AT      27,19
+        DB      "Schach"
+        DB      0FFh
+G_CLEAR:
+        AT      27,19
+        DB      "      "
+        DB      0FFh
+G_DEPTH:
+        AT      27,16
+        DB      "Tiefe "
+        DB      0FFh
+G_VALUE:
+        AT      27,17
+        DB      "Wert  "
+        DB      0FFh
+G_FORCED:
+        DB      "matt   "
+        DB      0FFh
+G_TIME:
+        AT      27,18
+        DB      "Zeit  "
+        DB      0FFh
+G_FAIL:
+        AT      5,18
+        DB      "A file could not be read."
+        DB      0FFh
+G_LAST:
+        ASSERT  G_LAST - G_FIRST = T_LAST - T_FIRST
+T_BLANK: DB     "               ",0FFh
+T_FIVE: DB      "   "
+T_TWO:  DB      "  ",0FFh
+T_SHORT: DB     "0-0  ",0FFh
+T_LONG: DB      "0-0-0",0FFh
+; the three letters the machine's character set lacks in English: sharp s, a and u with two dots (drawn for this program), 252 to 254
+LETTERS: DB     38h,6Ch,6Ch,78h,6Ch,66h,7Ch,60h, 0CCh,0,78h,0Ch,7Ch,0CCh,76h,0, 66h,0,66h,66h,66h,66h,3Eh,0
+        INCLUDE "gen/pieces.inc"
+CUR:    DB      14h                     ; e2
+FILE:   DB      4
+SIXTH:  DB      6
+CLOCKON: DB     0                       ; 1: the clock stands on the screen
+LANG:   DW      0                       ; how far the texts of the language chosen lie behind the English ones
+LASTON: DB      0                       ; 1: the last move's corners are on the board
+PROGEND:
+; what has no first value
+HALF    EQU     PROGEND
+FROM    EQU     HALF + 1
+MAN     EQU     FROM + 1
+PAPER   EQU     MAN + 1
+NMOVE   EQU     PAPER + 1               ; half-moves in the list
+LINE    EQU     NMOVE + 2
+LASTMV  EQU     LINE + 2
+IRQ0    EQU     LASTMV + 2
+AF2     EQU     IRQ0 + 3
+BC2     EQU     AF2 + 2
+SPKEEP  EQU     BC2 + 2
+STARTED EQU     SPKEEP + 2              ; the engine's clock at the last CATCHUP
+SAID    EQU     STARTED + 2
+HAVE    EQU     SAID + 1                ; 1: RES holds a search
+ENAME   EQU     HAVE + 1
+RES     EQU     ENAME + 2
+TABLE   EQU     RES + 38                ; the matrices of the characters 252 to 255
+FIGURES EQU     TABLE + 32              ; the ten figures, 16 bytes each
+DIGITS  EQU     FIGURES + 160           ; the clock: seconds, tens, minutes, tens, hours
+LEFTOF  EQU     DIGITS + 6              ; interrupts till the next second
+MARKED  EQU     LEFTOF + 2              ; the firmware's clock when CLOCK last had it
+BUF     EQU     MARKED + 2
+BUF2    EQU     BUF + 102
+SHOWN   EQU     BUF2 + 102
+TICKSP  EQU     SHOWN + 64 + 256        ; the interrupt's stack: the firmware asks for 256 bytes (manual, section 8)
+MOVES   EQU     TICKSP
+VAREND  EQU     MOVES + 3 * MAXNP
+        ASSERT  MOVES <= BUFFER && VAREND <= 0A600h ; (the list of moves may lie over the buffer: no file is open during a game)
+        DISPLAY "program 8100h-",/H,PROGEND,", its cells to ",/H,VAREND
+        SAVEBIN "../build/CHESS.BIN",8100h,PROGEND - 8100h

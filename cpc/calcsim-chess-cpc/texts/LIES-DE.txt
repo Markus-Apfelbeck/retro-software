@@ -1,0 +1,32 @@
+CalcSim Chess CPC 2026.1
+alpha 1, 30 Dec 2026
+Für den CPC 6128. Braucht 128 KB.
+
+START  Diskette in Laufwerk A, dann
+       RUN"CHESS"
+       Nach dem Laden kommt das Brett.
+       Die Taste O schaltet auf Deutsch.
+
+TASTEN Pfeile oder Joystick 1: Feld
+       suchen. ENTER, COPY, Leertaste
+       oder Feuer: Feld nehmen.
+       Oder tippen: E2E4
+       N neues Spiel T Zug zurück
+       S wer spielt Weiß und Schwarz
+       L längste Zeit für einen Zug
+
+BITTE MELDEN
+1 Welcher Rechner? Farbe oder Grün?
+2 Startet es? Wenn nicht: was steht
+  auf dem Schirm?
+3 Sind Farben und Figuren klar?
+4 "Uhr" zehn Minuten lang mit einer
+  Uhr vergleichen: wie viele Sekunden
+  daneben?
+5 Eine ganze Partie: ging etwas
+  schief? Dann bitte die Züge notieren.
+
+Dies ist eine Alpha-Version. Sie lief
+noch nie auf einem echten CPC.
+Berichte: github.com/Markus-Apfelbeck/
+  retro-software, Issues. Danke!

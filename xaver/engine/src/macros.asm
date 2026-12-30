@@ -208,7 +208,9 @@ ZSIDE3  EQU     04Bh
 ; release, and never reaches it (TTOFF, keep page 2: gated); with ZXTT the table is on, the table's code runs, and
 ; the macro is empty. On the T100 (MACH 3) it is empty too: there are no segments.
         MACRO   SEGOUT
-        IF MACH = 2
+        IF CPC
+        call    SEGSW                   ; the CPC (xnetzx.asm). At every place the stack is one that no bank covers: the small one, or the program's
+        ELSEIF MACH = 2
         ld      (BANKSH),a              ; the 128K: port 7FFDh (A15, A1 low) with A = 50h + bank (A14 high for the
         out     (0FDh),a                ; +2A/+3, ROM 1, the normal screen); the shadow first, for the interrupt
         ELSE

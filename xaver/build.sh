@@ -31,6 +31,8 @@
 #   zx128n   zx128n.bin  MACH 2, XV 5, FNET 2: Xaver V on the 128K, whose values are a network's (32 sums a side): CalcSim Chess ZX
 #                        Spectrum 2026.6's 128K tape; zx128n.net, the network for RAM banks 1 and 3; zx128n.b7, the code
 #                        of the value cache for bank 7 at C500h
+#   cpcn     cpcn.bin    zx128n for the Amstrad and Schneider CPC 6128 (CPC 1): its addresses 8000h lower, the banks 4 to 7 at 4000h;
+#                        cpcn.net for banks 4 and 5, cpcn.b7 for bank 7: CalcSim Chess CPC
 #   zx128z   zx128z.bin  MACH 2, XV 5, FNET 2, NZONES 2: Xaver V NNUE 32, the 128K tape 2027 RC1: 32 mirrored sums in two king zones; zx128z.net, for RAM banks 1, 3
 #                        and 6; zx128z.b7, as zx128n.b7
 #   zx48n    zx48n.bin   MACH 1, XV 5, FNET 2: Xaver V on the 48K, whose values are a network's (16 mirrored sums a side); zx48n.net, the block for
@@ -85,7 +87,7 @@ profile() {
     *-DFKEY1=1*)                                    # the 48K's network: its weights into the engine and into a block of its own
         python3 -B tools/net48.py join $ZN48 build/core.bin build/core.n48 "build/$b" || exit 1
         rm -f build/core.bin build/core.n4?
-        for x in net low; do                        # low: the weights below the program, 6200h-67FFh
+        for x in net low top; do                    # low: the weights below the program, 6200h-67FFh; top: those behind it, 7E00h-80FFh
             want=$(awk -v f="$b.$x" '$2 == f {print $1}' SIGNATURES); got=$(sha "build/$b.$x")
             [ "$want" = "$got" ] || { echo "engine signature MISMATCH: $b.$x $got (want ${want:-none})"; exit 1; }
             echo "engine signature OK: $b.$x $got"
@@ -180,6 +182,7 @@ profile zx128ive.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 --lst=.
 profile zx48ivs.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1 $SPEED -DFUN0=1 --lst=../build/zx48ivs.lst
 profile zx128ivs.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 $SPEED -DFZKP=1 --lst=../build/zx128ivs.lst
 profile zx128n.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFTTE=1 $SPEED -DFTHM=1 -DFZKP=0 -DFUN0=1 $NET --lst=../build/zx128n.lst
+profile cpcn.bin -DMACH=2 -DCPC=1 -DXV=5 -DFAVD=0 -DFTTE=1 $SPEED -DFTHM=1 -DFZKP=0 -DFUN0=1 $NET --lst=../build/cpcn.lst
 profile zx128z.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFTTE=1 $SPEED -DFTHM=1 -DFZKP=0 -DFUN0=1 $NETZ $FAST128 -DFQCK=0 -DANPAD=6 --lst=../build/zx128z.lst
 profile zx48n.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFTTOB=1 $SPEED -DFUN0=1 $NET48 -I../build/net48 --lst=../build/zx48n.lst
 profile xaver31.bin -DXV=4

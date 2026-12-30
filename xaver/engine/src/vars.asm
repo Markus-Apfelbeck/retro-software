@@ -179,8 +179,8 @@ MPC     EQU RB + 0332h  ; moving piece
 MCSQ    EQU RB + 0333h  ; captured piece's square (differs from MTO for e.p.)
         ENDIF
         IF MACH = 2
-ZXIM2   EQU 0FEFEh      ; the 128K: the program's IM 2 entry, a JR to ZXIM2J (2 bytes), and ZXIM2J a JP to the
-ZXIM2J  EQU 0FE80h      ;   interrupt (3 bytes): in bank 0 (FB00h-FEFFh, unused: the stack is in bank 5) and in
+ZXIM2   EQU RB + 3EFEh      ; the 128K: the program's IM 2 entry, a JR to ZXIM2J (2 bytes), and ZXIM2J a JP to the
+ZXIM2J  EQU RB + 3E80h      ;   interrupt (3 bytes): in bank 0 (FB00h-FEFFh, unused: the stack is in bank 5) and in
                         ;   each table bank (pages FEh-FFh, sub-table 3's spare pages); the engine writes neither
         ENDIF
         IF MACH = 1
@@ -229,7 +229,11 @@ FUTON   EQU VARS+128    ; 1: futility pruning active at this node
 ; MACH 2 (the 128K): cells in the program's RAM in bank 5, which is never paged out: the program's frame interrupt
 ; may run while a table bank is at C000h (it touches only these and its own memory), and the table's routines read
 ; and write them while the engine's RAM is out (ZX2BLK 7AF0h-7AFFh; the engine's stack 7B00h-7EFFh, STKTOP below).
+        IF CPC
+ZX2BLK  EQU 80F0h       ; the CPC: the cells at 80F0h-80FFh, the small stack below them (TSTK)
+        ELSE
 ZX2BLK  EQU 7AF0h
+        ENDIF
 TIMER   EQU ZX2BLK+0    ; the frame tick count (2)
         IF FFSTK
 BANKSH  EQU CODEEND + 2 ; the last value written to 7FFDh (SEGOUT), in fast memory
@@ -240,7 +244,11 @@ TTHB    EQU ZX2BLK+3    ; FTT: TTFIND's sub-table plane-0 page B
 ZKS     EQU ZX2BLK+4    ; FTT: ZK bytes 2, 3 (the check), TTFIND's copy (2)
 TTDS    EQU ZX2BLK+6    ; FTT: DEPTH, TTSTO's copy
 TTMFS   EQU ZX2BLK+7    ; FTT: TTMF, TTMT, TTSTO's copies (2)
+        IF CPC
+ZXRAM   EQU 0C0h        ; the RAM configuration with the first 64 KB; + 4 to 7: that bank of the second 64 KB at 4000h
+        ELSE
 ZXRAM   EQU 50h         ; 7FFDh's value with the engine's RAM (bank 0) at C000h
+        ENDIF
 TTDEPR  EQU TTDS        ; the cells the table's routines read while a table bank is in
 TTMFR   EQU TTMFS
 TTMTR   EQU TTMFS+1
@@ -506,7 +514,11 @@ TSPS    EQU CODEEND
         ENDIF
         ASSERT  TSTK - CODEEND >= 4 + 40
         ELSE
+        IF CPC
+TSTK    EQU ZX2BLK
+        ELSE
 TSTK    EQU 7F00h           ;   uncontended. The stack while a table bank is in: 7E80h-7EFFh (the interrupt's pushes);
+        ENDIF
 TSPS    EQU ZX2BLK+9        ;   TSPS holds SP meanwhile (2). The program has 7B00h-7E7Fh.
         ENDIF
         ELSE
