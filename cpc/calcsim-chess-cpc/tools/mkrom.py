@@ -13,7 +13,7 @@ if kind == "id":
     open(out, "wb").write(zlib.crc32(data).to_bytes(4, "little"))
 else:
     digit, part, ident = a[0], open(a[1], "rb").read(), open(a[2], "rb").read()
-    head = bytes([2, 1, 0, 2]) + b"CSCHESS" + digit.encode() + ident
+    head = bytes([2, 1, 0, 3]) + b"CSCHESS" + digit.encode() + ident
     assert len(head) == 16 and len(ident) == 4
     if len(part) == 0x4000:
         assert part[:16] == part[16:32] == part[:1] * 16, "the network's first bytes are not all the same"

@@ -1192,7 +1192,9 @@ ENG_STATE: ENGSTATEB
 ; INSUF - Z if the material cannot mate (the common cases of FIDE Laws of Chess, article 5.2.2)
         MACRO   INSUFB                  ; (INSUF's body: assembled here, or with FOVL in ovl.asm)
         ld      de,0                    ; D = knights, E = bishops
+        IF !FBCO
         ld      (APTMP+1),de            ; the bishops' square colours (white, black)
+        ENDIF                           ; (FBCO: E = the colours any bishop stands on, 1 and 2)
         ld      c,1
 .i1:    ld      a,c
         and     0Fh
@@ -1211,7 +1213,9 @@ ENG_STATE: ENGSTATEB
         jr      z,.kn
         cp      5
         ret     nz                      ; a pawn, rook or queen: NZ
+        IF !FBCO
         inc     e                       ; a bishop: its colour (file + rank) bit 0, + 1
+        ENDIF
         ld      a,b
         rrca
         rrca
@@ -1220,17 +1224,34 @@ ENG_STATE: ENGSTATEB
         xor     b
         and     1
         inc     a
+        IF FBCO
+        or      e
+        ld      e,a
+        ELSE
         ld      hl,APTMP+1
         bit     4,c
         jr      z,.i3
         inc     hl
 .i3:    ld      (hl),a
+        ENDIF
         jr      .i4
 .kn:    inc     d
 .i4:    inc     c
         ld      a,c
         cp      32
         jr      c,.i1
+        IF FBCO
+        dec     d
+        jp      m,.nokn
+        ld      a,d                     ; one knight and nothing else
+        or      e
+        ret
+.nokn:  ld      a,e                     ; no knight: a draw unless bishops stand on both colours
+        cp      3
+        jr      nz,.yes
+        or      a                       ; (NZ)
+        ret
+        ELSE
         ld      a,d
         add     a,e
         cp      2
@@ -1245,6 +1266,7 @@ ENG_STATE: ENGSTATEB
         ld      hl,APTMP+2
         cp      (hl)
         ret
+        ENDIF
 .yes:   xor     a
         ret
         ENDM

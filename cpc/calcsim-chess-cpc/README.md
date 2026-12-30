@@ -3,22 +3,22 @@
 A chess program for the Amstrad and Schneider CPC 6128. Its engine is **Xaver V NN32**, the engine of CalcSim Chess MSX and ZX Spectrum, assembled from the same source
 (`../../xaver/engine`); the program around it was written for this machine.
 
-**2026.1 alpha 2** (30 Dec 2026) is a test version: alpha 1 as four expansion ROMs beside the disk, and a key to leave the program. **It has not run on a real CPC yet:** every check so far ran on the project's emulated 6128. Reports from real
+**2026.1 alpha 3** (30 Dec 2026) is a test version: its levels are averages now, as on the ZX Spectrum. **It has not run on a real CPC yet:** every check so far ran on the project's emulated 6128. Reports from real
 machines are what it is for.
 
-![The machine plays against itself](docs/shots/calcsim-chess-cpc-2026.1-alpha.2-game.png)
+![The machine plays against itself](docs/shots/calcsim-chess-cpc-2026.1-alpha.3-game.png)
 
-More pictures: [German](docs/shots/calcsim-chess-cpc-2026.1-alpha.2-de.png), [a mate](docs/shots/calcsim-chess-cpc-2026.1-alpha.2-mate.png), [loading](docs/shots/calcsim-chess-cpc-2026.1-alpha.2-loading.png).
+More pictures: [German](docs/shots/calcsim-chess-cpc-2026.1-alpha.3-de.png), [a mate](docs/shots/calcsim-chess-cpc-2026.1-alpha.3-mate.png), [loading](docs/shots/calcsim-chess-cpc-2026.1-alpha.3-loading.png).
 
 ## Run it
 
-It needs 128 KB, so a CPC 6128. It does not run on a 464 or 664 with 64 KB. Put the disk image `../images/calcsim-chess-cpc-2026.1-alpha.2.dsk` (data format) in drive A and type
+It needs 128 KB, so a CPC 6128. It does not run on a 464 or 664 with 64 KB. Put the disk image `../images/calcsim-chess-cpc-2026.1-alpha.3.dsk` (data format) in drive A and type
 
     RUN"CHESS"
 
 `RUN"README"` shows a short text in English, `RUN"LIES"` one in German; both are in `texts/` too.
 
-**From expansion ROMs.** The same program as four plain images of 16 KB, `../images/calcsim-chess-cpc-2026.1-alpha.2-1.rom` to `-4.rom`, for boards that hold upper ROMs. They
+**From expansion ROMs.** The same program as four plain images of 16 KB, `../images/calcsim-chess-cpc-2026.1-alpha.3-1.rom` to `-4.rom`, for boards that hold upper ROMs. They
 start with
 
     |CHESS
@@ -34,11 +34,11 @@ start with
 | N | new game |
 | T | take back |
 | S | the player's side: White, Black, both, none (the machine against itself) |
-| L | the longest time for a move: 5, 10, 30 or 60 seconds |
+| L | the level: AVG5S, AVG10, AVG30 or AVG60, an average of 5, 10, 30 or 60 seconds a move; AVG10 at the start |
 | O | German or English |
 | Q, then Q | leave: the machine starts anew |
 
-Keys typed while it thinks are kept. A pawn on the last rank asks for the piece. The program knows mate, stalemate, the threefold repetition, the 50-move rule and too little
+Keys typed while it thinks are not obeyed: nothing on the screen would show them. (When the machine plays against itself, N, T, S, L, O and Q work between two moves.) A pawn on the last rank asks for the piece. The program knows mate, stalemate, the threefold repetition, the 50-move rule and too little
 material. A game has at most 400 half-moves.
 
 ## What would help
@@ -60,7 +60,8 @@ Answers are welcome in this repository's [issues](https://github.com/Markus-Apfe
 ## The engine and its network
 
 The engine is that of CalcSim Chess ZX Spectrum 128K 2026.6: its addresses lie 8000h lower and its banks are 4 to 7. `tests/searches` runs both builds on a bare Z80; the same
-searches give the same moves, values, counts of positions and lines.
+searches give the same moves, values, counts of positions and lines. Two cures lie outside the search: a new game clears the engine's history and table (`FNGC`), and bishops all on squares of one
+colour are a draw (`FBCO`).
 
 The network is the same file as in ZX Spectrum 128K 2026.6 and MSX 2026.9 and 2026.10, `../../xaver/engine/data/zx128-net32.zn`. It was trained on positions labelled by **Stockfish 19** and **Rebel 17**, both run as separate programs. The network learned from
 7,360,645 positions; 184,472 more only checked the training. They come from games of the project's engines against themselves and
@@ -77,8 +78,12 @@ network, one for the table of positions, one for values kept by position. Progra
 
 ## Time
 
+**The levels are averages,** by the rule of CalcSim Chess ZX Spectrum: a move that ends early saves its time for later ones, and a single move can take a little more than twice the average. A clearly won or
+lost game gets a quarter of the time while a pawn is on the board. In eight games of the program against itself at AVG10, 833 searched
+moves on the emulated machine's clock, a move took 9.3 seconds on average; no side of a game stood above 10.4, and the longest move took 19.8.
+
 The gate array interrupts 300 times a second (300.48: 4,000,000 / 79,872 pictures a second with six interrupts each); one in six is a tick of the engine's clock, and all are
-counted by the clock on the screen. In ten minutes, most of them spent thinking, that clock was 0.04 seconds off the emulated machine's time. While the engine works, the
+counted by the clock on the screen. In ten minutes, most of them spent thinking, that clock was about 0.1 seconds off the emulated machine's time. While the engine works, the
 interrupt does no more than count and look at the keyboard (5 to 7 % of the time; the firmware's whole interrupt took 12 %). The firmware's clock is put right afterwards.
 
 ## Build it

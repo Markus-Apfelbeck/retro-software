@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.1 alpha 3, 30 Dec 2026
+
+- **The levels are averages: AVG5S, AVG10, AVG30, AVG60,** with the time account of CalcSim Chess ZX Spectrum. In alpha 1 and 2 a level was the longest time for a move, and the program used about half of it.
+- **A new game begins as after loading.** The engine kept its history and its table over New Game, which changed a few searches of the next game (never a rule).
+- **Keys typed while it thinks are dropped.** They were obeyed after its move, though nothing had shown them; an N could end a game that way.
+- **Bishops alone, all on squares of one colour, are a draw,** however many and whose they are; before, only one bishop a side counted.
+- Search and network are unchanged.
+
 ## 2026.1 alpha 2, 30 Dec 2026
 
 - **The program as four expansion ROMs** of 16 KB, started with `|CHESS`. The first adds the command, the others hold the engine and the network and are found by a mark, whatever their
