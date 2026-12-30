@@ -45,6 +45,18 @@ Xaver, the Z80 chess engine: notice on its parts and their terms
    engine/data/zx48-net16t.zn (the 48K tape 2027 RC3) is that network with
    two more lessons, on 1,647,176 and 1,588,697 positions from the
    program's own searches, scored by Stockfish 19 alone.
+   engine/data/zx48-net16u.zn (the 48K tape 2027 RC4) is the network of
+   2027 RC3, taught further, the project's own work, MIT. One half of the
+   lesson were 16,856,126 positions: 8,237,703 of the stock that taught
+   the networks of RC1 and RC3, and 8,618,423 from games of the project's
+   model of its program for the ZX Spectrum 128K; 961,870 of all of them
+   are positions which searches of that program asked about. The other
+   half were 3,186,876 positions which searches of the 48K's two networks
+   before it asked about. Stockfish 19 alone scored the positions of this
+   lesson, run as a separate program. The new positions hold none from a
+   game with Quirkafleeg; about 5.3 % of the positions that taught RC1's
+   network came from such games. No code, tape or network of Quirkafleeg
+   and no code or network of another program was used.
    engine/data/zx128-net32t.zn (the 128K tape 2027 RC1, 32 sums in two
    king zones) is the project's own work, MIT. It learnt from 10,963,758
    positions, in three steps. The first step, on 8,281,646 positions, is

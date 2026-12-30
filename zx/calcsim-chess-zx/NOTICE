@@ -1,4 +1,4 @@
-CalcSim Chess ZX Spectrum 2026.1 to 2027 RC3: notice on its parts and their terms
+CalcSim Chess ZX Spectrum 2026.1 to 2027 RC4: notice on its parts and their terms
 
 1. The program and the engine
 
@@ -6,7 +6,7 @@ CalcSim Chess ZX Spectrum 2026.1 to 2027 RC3: notice on its parts and their term
    project's own work, MIT (LICENSE). The engine is the Xaver engine of
    CalcSim Chess MSX (../../xaver/engine, MIT), derived from MicroChess,
    Copyright 1976 Peter Jennings, benlo.com. The networks of the 128K tapes
-   2026.6 and 2027 RC1 and of the 48K tape 2027 RC3 are described in ../../xaver/NOTICE,
+   2026.6 and 2027 RC1 and of the 48K tapes 2027 RC3 and RC4 are described in ../../xaver/NOTICE,
    section 4. The pieces were drawn for this
    program (tools/pieces.py).
 
