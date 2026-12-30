@@ -21,8 +21,8 @@ HELPT:
         ENDIF
           DB "Keys: a move or a letter, ENTER", 0
           DB "e2e4 moves; castling: e1g1", 0
-        IF NET48
-          DB "e7e8 queens; e7e8n,r,b: others", 0 ; (two bytes shorter: the page is full)
+        IF NET48 || NET3
+          DB "e7e8 queens; e7e8n,r,b: others", 0 ; (two bytes shorter: the page is full, on the 128K with the network of two zones too)
         ELSE
           DB "e7e8 queens; e7e8n, r, b: others", 0
         ENDIF

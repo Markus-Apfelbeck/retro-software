@@ -48,6 +48,9 @@ SETEND: SETENDB                         ; (makemove.asm)
         IF NZONES = 2
         NXLMAN
         NXUSUAL
+        IF FROW
+        NXWEP
+        ENDIF
         ENDIF
         ENDMODULE
         ENDIF

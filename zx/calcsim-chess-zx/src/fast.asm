@@ -123,3 +123,6 @@ UNSHOW: ld      hl,SHOWN
         inc     hl
         djnz    .u1
         ret
+        IF GCLK
+        GBUDGB                          ; the levels by the game (game.asm)
+        ENDIF

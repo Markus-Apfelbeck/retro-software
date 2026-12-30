@@ -1,5 +1,39 @@
 # Changelog
 
+## 2027 RC1 for the 128K, 30 Dec 2026: release candidate, engine Xaver V NNUE 32
+
+The 128K tape `../images/calcsim-chess-zx128-2027-rc1.tap` (sha256 a725cf612d40...) stands beside 2026.6. The 48K tapes and the Interface 2
+cartridge stay as they are. The released tape is the tape of the match below, byte for byte.
+
+- **What is new against 2026.6**
+  - **A larger network.** Still 32 sums for each side, but each side sees the board mirrored, so that its king stands on files a to d, and there is a second set of weights for a king who has left his first two ranks. The weights fill three RAM banks (48 KB) instead of two.
+  - **Later moves are asked first.** Most later moves at the root are first only tested against the best one so far, and many quiet moves whose position ends the search at once are never made on the board.
+  - **Search numbers fitted by games,** in two sets, one for the full middle game, by games of the engine's C model against itself.
+  - **Less work beside the search.** While the engine thinks, the frame interrupt does only what is needed, and only squares that changed are drawn anew.
+  - **The clock of the 48K's release candidates.** A clearly won or lost game gets a quarter of the usual time while a pawn is on the board, and a move shortened that way books no saving. The account of the average levels counts what a move costs outside the search.
+  - **Timed games.** At G/60, G/10 and G/5 five eighths of a second stay back for every move the game can still have, and 12.5 seconds more.
+  - **Mates are told from material.** With several queens on the board, a large advantage could be shown as a mate. That is cured.
+- **What gave way:** the transposition table has one RAM bank instead of two.
+- **What is as before:** keys, screen, board, analysis strip, the eleven levels, take-back, set-up and hints. No opening book.
+- **Known limits**
+  - **Behind Quirkafleeg 128K 2.1** in the match below.
+  - **Single moves can take about 22 seconds at AVG10.** 10 seconds is an average: a move that ends early leaves its time to a later one. The bar for a test that drives every move to its limit was 12.2 seconds. It was missed: one move of four sets of eight games took 20.6 seconds. It kept to its limit; two moves before it a search had seen a mate and ended early.
+  - **Rare boards with several promoted pieces can be judged wrongly.** A sum of the network can leave its byte there. The bar was "at no position"; it was missed with three promoted men (3 of 272,020 positions of the search), two queens on each side (2 of 392,109), five queens (3 of 180,748) and a whole army of queens and rooks (60 of 210,695). On boards from games it happened in none of 476,956 positions.
+  - **With hardly any time left the program can miss a mate in one** (calcsim #5589).
+  - **King, bishop and knight against a king** is seldom won: 3 of 40 won positions at 3,000 positions a move; the others were drawn. Queen, rook and two bishops against a king were mated in 40 of 40 each.
+  - **Late play at G/5 is weak:** with little time left the search looks about one move ahead.
+  - **Two limits of the clock and of INFIN** (calcsim #4649), as in 2026.6: at INFIN the engine moves by itself after 655 seconds, and the clocks show the hours with one digit only.
+  - **Longer loading:** 75,196 bytes instead of 56,907, about eight and a half minutes at the ROM's speed.
+  - **Not run on a +2A or +3,** and never on a real Spectrum. Every check ran on the project's emulated Spectrum 128.
+  - **Not measured in games against other programs:** every level but AVG10, and any challenger but Quirkafleeg 128K 2.1.
+- **Against Quirkafleeg 128K 2.1:** behind in this match: 47.34 % without and 47.45 % with the 307 openings explained below; 95 % intervals 45.54 to 49.14 % in 2,386 games and 45.87 to 49.03 % in 3,000 games. The match was registered before the first game with 3,000 games: AVG10 on both, 1,500 lines of 12 half-moves with both colours (330 played openings and 1,170 made ones), Quirkafleeg with its own opening book, CalcSim Chess without one, pondering off, on emulated Spectrum 128s. By a rule written down before the match, openings that older games of the project's programs had already met are left out. The figures without them: +915 =429 -1,042; with them: +1,155 =537 -1,308. A game that stopped at Quirkafleeg's own limit of 250 half-moves was judged at its last position by Stockfish 19, by a rule fixed before the match; there were 168 such games. No game was lost on time. Mean time a move: CalcSim Chess 9.54 seconds, Quirkafleeg 10.25; the longest move of CalcSim Chess took 21.66 seconds, its highest mean of a game was 11.19. All games: https://challenge.calcsim.de/?match=1225956140
+- **Where the network comes from.** It learnt from 10,963,758 positions, in three steps. The first step, on 8,281,646 positions, is the one that also taught the first network of the 48K's 2027 RC1: 83.2 % of them come from games of the project's own programs against themselves and each other, and 2.1 % from this program's own searches. 7.6 % come from games in which other programs played, most of them of the project's ranking: 5.3 % from games with Quirkafleeg, 2.3 % from games with others, among them The Final ChessCard, Colossus Chess, Cyrus and the ChessMachine. Some of these games, 1.4 % of the positions, were between two other programs. The remaining 7.2 % lie one or two random moves beside a game position; from which game was not recorded (shares rounded). Two lessons followed, on 990,480 and 1,691,632 positions from the program's own searches; they are not in these shares. Stockfish 19 and Rebel 17 scored the positions of the first step, Stockfish 19 alone those of the two lessons; both were run as separate programs. In between, the numbers of the network's output were fitted in games of the engine's C model against itself. No code and no network of another program was read or is on the tape.
+- **Gates on these bytes**
+  - **Engine against its C model:** 1,302 searches of whole games at 300, 1,500 and 4,000 positions a move, all equal; searches stopped by key and by clock without a wrong move.
+  - **Time:** at AVG10, 5 s, 30 s, 60 s and 3 minutes the mean of the moves at full time lies within 5.3 % of the level's name; the highest mean of a game was 10.92 seconds at AVG10. No move ran more than 26 fiftieths of a second past its limit.
+  - **Timed games:** 101 test games at G/5, G/10 and G/60, none lost on time. The longest had 187 moves of the program at G/5, with 30 seconds left. 21 began late with nothing but the reserve on both clocks; the least time left was 18.8 seconds.
+  - **Tape and program:** loaded from a cold Spectrum 128 through the menu's Tape Loader and into filled memory; all eleven levels; the keys; the screen after 66 boards drawn anew and 740 looks at the clocks.
+
 ## 2027 RC3, 29 Dec 2026: release candidate for the 48K, engine Xaver V NNUE 16
 
 The 48K tape `../images/calcsim-chess-zx-2027-rc3.tap` (sha256 bcb0d3a20f0c...) takes the place of 2027 RC1. The 48K tape 2026.5, the

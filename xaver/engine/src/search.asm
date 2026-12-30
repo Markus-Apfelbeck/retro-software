@@ -700,7 +700,11 @@ SRLP1:  PICKB   SREND                   ; (HL = MVCUR)
         ELSEIF FFUT
         jp      nc,FUTR                 ; ... and the plain moves behind it with it
         ELSE
+        IF FFSK
+        jp      nc,FUTSK                ; the moves behind it are plain too, as a rule: all at once
+        ELSE
         jp      nc,SRNEXT
+        ENDIF
         ENDIF
         IF FPMK
         inc     a                       ; FPMK: alpha at most 256 below the bound: the move may well not raise it

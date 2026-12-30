@@ -45,6 +45,21 @@ FINIB   =       $
         ENDIF
         ENDM
 
+; RUNONCE at, RUNSEND end: with FONCE the code between them lies at `at`, below `end`: gaps of the pages that INIT1 turns into tables.
+; Only for code that runs once per load. What INIT1 returns to lies in a lower half (00h-7Fh): the upper ones become keys.
+        MACRO   RUNONCE at
+        IF FONCE
+ONCEB   =       $
+        ORG     at
+        ENDIF
+        ENDM
+        MACRO   RUNSEND end
+        IF FONCE
+        ASSERT  $ <= end, "start code: the gap is too small"
+        ORG     ONCEB
+        ENDIF
+        ENDM
+
         MACRO   ZT
         add     a,VTH
         ld      h,a

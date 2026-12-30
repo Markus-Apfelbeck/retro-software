@@ -833,6 +833,9 @@ CLKSET: ld      a,(OVER)
         IFNDEF GFLOOR
         DEFINE GFLOOR 2                 ; ticks (1/50 s)
         ENDIF
+        IFNDEF GSPARE
+        DEFINE GSPARE 40                ; half-moves kept back beyond the record's end: 12.5 s
+        ENDIF
 L_SECS    EQU 0
 L_INF     EQU 1
 L_TOURN   EQU 2
@@ -980,6 +983,7 @@ MOD8:   ld      d,0
 ; ticks past the limit: such a move takes 5.6 s, and two of them fit in, beside the 1 to 2 s that short moves lose.
 ; A move gets GFLOOR ticks and 1/31 of what is free:
 ; ticks = 13/8 x (left - 5/16 (MAXPL + GSPARE - NPL)) + GFLOOR, at most 5,700. Clobbers BC, DE.
+        MACRO   GBUDGB
 GBUDG:  ex      de,hl
         ld      hl,MAXPL + GSPARE
         ld      bc,(NPL)
@@ -1015,6 +1019,10 @@ SRHL:   srl     h
         rr      l
         djnz    SRHL
         ret
+        ENDM
+        IF !FAST                        ; (FAST: in fast.asm, below the program)
+        GBUDGB
+        ENDIF
         ENDIF
 ; BUDGET: HL = the engine's ticks for this move, A = ENG_THINK's flags. Clobbers all registers.
 BUDGET: call    LEVTYPE
@@ -1036,7 +1044,11 @@ BUDGET: call    LEVTYPE
 .b2:    pop     af
         IF GCLK
         cp      L_GAME
+        IF FAST
+        jp      z,GBUDG
+        ELSE
         jr      z,GBUDG
+        ENDIF
         ELSE
         ld      e,30                    ; G/x: a thirtieth
         cp      L_GAME
@@ -1264,18 +1276,7 @@ AVGAFT: call    LEVTYPE
         or      a
         jr      nz,JUDGE
         ENDIF
-        IF STCLK
-        call    AVGA
-        ld      (AVT),hl
-        ex      de,hl
-        ld      hl,(BANK)
-        call    ACCADD
-        ld      (BANK),hl
-        call    AVL
-        ld      hl,(ASLK)
-        call    ACCADD
-        ld      (ASLK),hl
-        ELSE                            ; (the released 128K tapes keep their bytes)
+        IF !STCLK                       ; 2026.5 (48K) and 2026.6 (128K): the released bytes
         call    AVGA
         ld      (AVT),hl
         ld      de,(RESB + R_TICKS)
@@ -1300,11 +1301,19 @@ AVGAFT: call    LEVTYPE
         jr      c,.f2
         ex      de,hl
 .f2:    ld      (ASLK),hl
-        ENDIF
-        IF !STCLK
         ret
         ENDIF
         IF STCLK
+        call    AVGA
+        ld      (AVT),hl
+        ex      de,hl
+        ld      hl,(BANK)
+        call    ACCADD
+        ld      (BANK),hl
+        call    AVL
+        ld      hl,(ASLK)
+        call    ACCADD
+        ld      (ASLK),hl
 ; The state of the game. After two searched moves in a row whose own value is -500 centipawns or less, or 700 or more, the
 ; soft limit is a quarter of the average (AVGLIM) while a pawn is on the board, until a value lies between; the average is 3.5 % larger for it (AVGA).
 ; The rule is that of CalcSim Chess C64; the two numbers come from games of the engine's C model.

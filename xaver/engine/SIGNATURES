@@ -73,3 +73,7 @@ cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxw.netb  msx
 583fd30caf7536c99140ba142333917ffc55d08f34ca11dd2a31a0fef3ead196  msxwh.neta  msxr.neta's
 cd708dc67e5384c46588e257ea0e0363d7e2c6d31cce4c90547535ef5ca882f7  msxwh.netb  msxr.netb's
 9a93f11ec85323be2fa36e548b8892e1de90c2f55115f48cc7a65cfe920b7edc  msxwh.netr  msxr.netr's
+6d92d6eb2c64b41c108f60bbf1cf8b150b55cad969e8ec9ce928bbb42f5cc38b  zx128z.bin  Xaver V, ZX Spectrum 128K, the network's engine (xaver/build.sh SPEED and NET, -DFTTE=1 -DFTHM=1 -DFUN0=1; mirrored views with two king zones, the table in bank 4): the 128K tape 2027 RC1
+d22b431419ab67e5a0e278aca2aeaa944659b3356875bdb260c4e8308f995bd3  zx128z.net  its network for RAM banks 1, 3 and 6 (tools/netzones.py, data/zx128-net32t.zn)
+178987201bb02cec7a61bea67d6dc8ee122f46245f19efcc68ca9607361fcfc4  zx128z.b7   the value cache's code for RAM bank 7 at C500h (src/ncache.asm)
+a6b0cf1d6de0249afb42b01b94749331f3f3660ce7ea2891eff906f214b4ce36  zx128z.b7k  the code of the kept sums for the value cache's bank at F800h (src/viewkeep.asm)

@@ -106,6 +106,7 @@ XYBACK: pop     iy
 ;             of that is the other tables, the rest the table clear.
 ;------------------------------------------------------------------------------
         FINIBEG 0
+        RUNONCE 0BCBDh
 ENG_INIT:
         ld      (AFRATE),a
         ld      a,b
@@ -142,6 +143,12 @@ ENG_INIT:
         call    z,SEGALL                ; ESEGL/ESEGN
         ENDIF
         call    SEGDIV                  ; TTOFF, TTSM, TTJM, ETTN
+        IF FONCE
+        jp      ENGINB
+        ENDIF
+        RUNSEND 0BD00h
+        RUNONCE 0B73Bh
+ENGINB:
         IF MACH = 1 && ZXTT
         xor     a                       ; ZXTT: the flat table at WIN (TTSM = TTJM = 0, left so by SEGDIV)
         ld      (TTOFF),a
@@ -165,11 +172,20 @@ ENG_INIT:
         ld      hl,ANAME
         ret
         FINIEND 0
+ENGINE:
+        RUNSEND 0B780h
         IFDEF TESTN
+        IF TESTN > 9
+ANAME:  DB      "Xaver test ", '0' + TESTN / 10, '0' + TESTN % 10, 0
+        ELSE
 ANAME:  DB      "Xaver test ", '0' + TESTN, 0   ; an engine without a released name carries a number
+        ENDIF
         ELSE
         IF FNET = 2 && MACH != 0        ; (the MSX's engine with the network was released under the name below)
 ANAME:  DB      "Xaver V", 0                    ; the network's engine
+        IFDEF ANPAD
+        DS      ANPAD                   ; the room of the test number, so that the code behind it stays where it was tested
+        ENDIF
         ELSE
         IF FMU && FTP && FPP && FHM && FQSC && FHIST && TUSE && FASP && (TUNED = 11) && TTBNDFIX && (TTFW = 2) && TTBUMP && FSEE && (EPK1V = 16) && (EPK2V = 8) && FNULL
         IF (PSTV = 2) && FPPK && (PEND = 3) && FPPC && FTHR && !FLMP && !FQTT && (!FSEEO || (FAKK && FSEG && FCKD && (FAVD || MACH) && (FKPS || MACH)))
@@ -230,6 +246,7 @@ UIMAP0: ld      a,(UISEG)
 ; (see the header). Clobbers AF, BC, DE, HL.
 ;------------------------------------------------------------------------------
         IF !FINI
+        RUNONCE 0B9D8h
 SEGALL:
         IF !FNOD
         ld      a,(AFLAGS)
@@ -267,6 +284,7 @@ SEGALL:
         ret
         ENDIF
         ENDIF                           ; !FINI
+        RUNSEND 0BA00h
 
 ;------------------------------------------------------------------------------
 ; SEGDIV: the table's share of ESEGL. Kept for the others: 4 segments (KPK x
@@ -285,6 +303,7 @@ SEGALL:
 ; 1 and no bitbase; 12: table 4; 28: table 16.
 ;------------------------------------------------------------------------------
         FINIBEG 1
+        RUNONCE 0B048h
 SEGDIV: xor     a
         ld      (TTSM),a
         ld      (TTJM),a
@@ -321,6 +340,15 @@ SEGDIV: xor     a
         ENDIF
 .v2:    or      a
         ret     z                       ; no segment: no table
+        IF (NZONES = 2) && FONCE
+        ld      a,1                     ; one bank: the second is the network's (TTSM stays 0)
+        ld      (ETTN),a
+        ld      a,30h
+        ld      (TTJM),a
+        xor     a
+        ld      (TTOFF),a
+        ret
+        ELSE
         IF NZONES = 2
         ld      a,1                     ; the second bank is the network's
         ENDIF
@@ -338,7 +366,9 @@ SEGDIV: xor     a
         xor     a
         ld      (TTOFF),a
         ret
+        ENDIF
         FINIEND 1
+        RUNSEND 0B084h
 
 ;------------------------------------------------------------------------------
 ; ENG_DATA (0127h) - the data files the program loads into the engine's
@@ -699,7 +729,7 @@ ENG_TAKEBACK:
 ; ENG_THINK (0112h) - search and choose a move. The side to move must have a
 ; legal move: no caller may ask in a finished game. Without FNLM the search
 ; then runs over the bytes behind the empty list; with FNLM the result is kind
-; 3, the move 0, 0, and a score that means nothing (calcsim #4621).
+; 3, the move 0, 0, and a score that means nothing (calcsim 4621).
 ;   In:   HL = the time budget (ticks of the program's interrupt), DE = a node
 ;         budget or 0, A = flags (bit 0 infinite: no time limit; bit 1 no
 ;         book randomness).

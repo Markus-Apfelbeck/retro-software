@@ -246,6 +246,225 @@ WHERE:  ld      a,b
         LEAVES  MWW4, MWB4
         ret
         ENDM
+        MACRO   NXWHERF
+; FROW: the same with a straight way for the last ply, which is the only one three times in four. A plain move or capture is read once through HL:
+; B, C = its squares, DE = the man in MANT, HL = SQL; IX is set only where someone reads it (a king's move, the odd kinds, earlier plies).
+WHERE:  ld      a,b
+        dec     a
+        jr      nz,.many
+.one:   ld      a,l
+        add     a,7
+        ld      l,a
+        ld      a,(hl)
+        ex      af,af'                  ; A' = the man taken
+        ld      a,l
+        add     a,RF - 7
+        ld      l,a
+        ld      c,(hl)
+        inc     l
+        ld      b,(hl)
+        inc     l
+        ld      a,(hl)
+        and     0C7h
+        jr      nz,.oddone
+        res     7,c                     ; (the mark of a square 'from' whose level's sums stand)
+        inc     l
+        ld      a,(hl)
+        ld      e,a
+        and     7
+        cp      3
+        call    z,WKING
+        ld      d,HIGH MANT
+        ld      h,HIGH SQL
+        ld      l,b
+        ROWN    MWW1, LASTR + 4
+        ld      l,c
+        ROWN    MWW2, LASTR + 5
+        set     4,e
+        ld      a,(de)
+        ld      (LASTR + 0Ch),a         ; H
+        set     5,e
+        ld      a,(de)
+        ld      (LASTR + 1Ch),a         ; H in Black's view
+        res     4,e
+        set     7,b
+        set     7,c
+        ld      l,b
+        ROWN    MWB1, LASTR + 14h
+        ld      l,c
+        ROWN    MWB2, LASTR + 15h
+        ex      af,af'
+        or      a
+        ld      c,a
+        ld      a,2
+        jr      z,.kind
+        ld      l,b
+        res     7,l
+        ld      b,d
+        ld      de,LASTR + 6
+        call    .addr
+        ld      a,3
+.kind:  ld      (LASTR),a
+        ret
+.oddone: ld     a,l
+        and     0F0h
+        ld      l,a
+        push    hl
+        pop     ix
+        ld      b,1
+        ld      e,LOW LASTR
+        jr      .start
+.many:  rrca
+        rrca
+        rrca
+        rrca                            ; 16 x (B - 1)
+        ld      e,a
+        ld      a,l
+        sub     e
+        ld      l,a
+        jr      nc,$ + 3
+        dec     h
+        push    hl
+        pop     ix                      ; IX = the first ply's record
+        ld      a,LOW LASTR
+        sub     e
+        sub     e
+        ld      e,a
+.start: ld      d,HIGH ROWS
+        ld      h,HIGH SQL
+.ply:   push    bc
+        ld      c,(ix + RF + 3)
+        ld      a,c
+        and     7
+        cp      3
+        call    z,KINGM
+        ld      b,HIGH MANT
+        ld      a,(ix + RF + 2)
+        and     0C7h
+        jr      nz,.odd
+        ld      a,(ix + 7)
+        add     a,0FFh                  ; CY: a man is taken
+        ld      a,2
+        adc     a,0
+        ld      l,(ix + RF + 1)
+        call    .mover
+.more:  ld      a,(ix + 7)
+        or      a
+        jr      z,.next
+        ld      c,a
+        ld      l,(ix + RF + 1)
+.last:
+!WLAST: call    .addr
+.next:  pop     bc
+        dec     b
+        ret     z
+        ld      a,b
+        ld      bc,10h
+        add     ix,bc
+        ld      b,a
+        dec     a
+        jr      nz,.on
+        push    ix
+        pop     hl
+        jp      .one
+.on:    ld      a,e
+        and     0E0h
+        add     a,20h
+        ld      e,a
+        jr      .ply
+.addr:
+!WADDR: ADDRL   MWW3, MWB3
+        ret
+.odd:   ld      l,(ix + RF + 1)
+        add     a,a
+        jp      c,WEP
+        jp      m,WCASTL
+        rrca                            ; a promotion: the kind 2 or 3 for a queen, whose rows share the pawns' pages, else 5 or 6
+        ld      c,a
+        xor     7
+        jr      z,.queen
+        ld      a,3
+.queen: add     a,2
+        push    af
+        ld      a,(ix + 7)
+        add     a,0FFh                  ; CY: a man is taken
+        pop     hl
+        ld      a,h
+        ld      h,HIGH SQL
+        adc     a,0
+        ld      (de),a
+        set     2,e
+        ld      a,(ix + RF + 3)
+        and     8
+        or      c
+        ld      c,a
+        ld      l,(ix + RF + 1)
+        call    .addr
+        ld      c,(ix + RF + 3)
+        ld      l,(ix + RF)
+        res     7,l
+        call    .addr
+        jp      .more
+.mover:
+!WMOVER: ld     (de),a
+        set     2,e
+        call    .addr
+        LEAVES  MWW4, MWB4
+        ret
+        ENDM
+        MACRO   NXWEP                   ; an en passant capture
+WEP:    ld      a,3
+        call    WMOVER
+        ld      a,c                     ; the pawn taken, behind the square (C = the mover + 20h)
+        xor     28h
+        ld      c,a
+        ld      a,(ix + RF + 1)
+        xor     10h
+        ld      l,a
+        jp      WLAST
+        ENDM
+        MACRO   NXWODD
+; two rare parts of WHERE that lie elsewhere
+WCASTL: ld      a,4
+        call    WMOVER
+        ld      a,(ix + RF + 3)
+        and     8
+        or      6
+        ld      c,a
+        ld      a,(ix + RF + 1)
+        dec     a                       ; king's side: the rook from + 1 to - 1; queen's side: from - 2 to + 1
+        bit     2,(ix + RF + 1)
+        jr      nz,.k1
+        add     a,2
+.k1:    ld      l,a
+        call    WADDR
+        res     5,c
+        ld      a,(ix + RF + 1)
+        inc     a
+        bit     2,(ix + RF + 1)
+        jr      nz,.k2
+        sub     3
+.k2:    ld      l,a
+        jp      WLAST
+; WKING: the last ply's mover E is a king, HL = the record + RF + 3: IX = the record, KINGM. Keeps BC, DE, AF'; clobbers AF, HL.
+WKING:  push    bc
+        push    hl
+        ld      a,l
+        and     0F0h
+        ld      l,a
+        ex      (sp),hl
+        pop     ix
+        ld      c,e
+        call    KINGM
+        pop     bc
+        ret
+        ENDM
+        MACRO   ROWN MASK, at           ; (at) = L of the man DE on the square HL
+        ld      a,(de)
+        add     a,(hl)
+!MASK:  xor     0
+        ld      (at),a
+        ENDM
 
         MACRO   NXKING
 ; KINGS: the zones and the masks of both views, when a king stands elsewhere than the last time. Clobbers AF, BC, HL.
@@ -747,6 +966,14 @@ TAKE:   ex      af,af'
         inc     e
         inc     h
         inc     c
+        IF FUNR
+        ld      a,(de)
+        sub     (hl)
+        ld      (bc),a
+        inc     e
+        inc     h
+        inc     c
+        ENDIF
         bit     4,c
         jr      z,.t
         jr      TSUMS
@@ -759,6 +986,14 @@ ADDR:   ex      af,af'
         inc     e
         inc     h
         inc     c
+        IF FUNR
+        ld      a,(de)
+        add     a,(hl)
+        ld      (bc),a
+        inc     e
+        inc     h
+        inc     c
+        ENDIF
         bit     4,c
         jr      z,.a
 !TSUMS: ex      af,af'
@@ -1124,7 +1359,11 @@ STORE:  ld      b,a
         push    de
         exx
         ex      (sp),hl                 ; (the total waits)
+        IF FUNR
+        ld      c,4
+        ELSE
         ld      c,8
+        ENDIF
         exx
         ld      a,c
         call    PLYP                    ; DE = the parent's
@@ -1150,6 +1389,28 @@ STORE:  ld      b,a
         exx
         ld      (hl),a
         inc     l
+        IF FUNR                         ; the same pair once more: half the turns of the loop
+        exx
+        ld      a,(de)
+        sub     (hl)
+        ld      l,c
+        add     a,(hl)
+        inc     e
+        inc     h
+        exx
+        ld      (hl),a
+        inc     l
+        exx
+        ld      a,(de)
+        add     a,(hl)
+        ld      l,b
+        sub     (hl)
+        inc     e
+        inc     h
+        exx
+        ld      (hl),a
+        inc     l
+        ENDIF
         dec     c
         exx
         IF FTUN
