@@ -70,6 +70,7 @@ tools: [`tools/`](tools/README.md) (the pinned assemblers, the tape writers and 
 
 [`networks/`](networks/README.md) holds neural networks trained for the chess engines of this repository, among them
 those that failed, and [`training/`](training/README.md) the programs that trained and checked them.
+[The article on small networks](training/article/README.md) explains them from the first addition to the finished file.
 [`METHOD.md`](METHOD.md) describes how a change to an engine is tested. The programs in `training/` are MIT; the texts
 and the networks in `networks/` are CC BY 4.0, with credits in [`networks/CREDITS.md`](networks/CREDITS.md).
 

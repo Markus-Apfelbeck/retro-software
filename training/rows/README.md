@@ -24,6 +24,8 @@ One position is 32 bytes. All numbers are little-endian.
 | Program | Task |
 |---|---|
 | [`karl/tools/netdata.c`](../../karl/tools/netdata.c) | openings, games of the engine against itself, and from these games the rows |
+| `asked.c` | positions at which an engine's own search asks its network |
+| `score-rows.c` | gives them the score of any UCI engine and keeps the quiet ones |
 | `fen2rec.py` | FENs to rows without a value, for the trainers' argument PULLED |
 
 Another engine's score may stand in bytes 24 and 25. The programs of others are not part of this folder: they are run by UCI, unchanged, and their licences hold.
