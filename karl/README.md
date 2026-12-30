@@ -60,7 +60,7 @@ it.
   end of the input.
 - **Windows NT 4.0.** `karl.exe` uses the C library that comes with NT, and `win32/system.c` supplies the clocks. It may
   import only the functions in `win32/imports.txt`, each of which was found in the DLLs of NT 4.0 with Service Pack 1.
-  The build checks the names; the behaviour was seen in one run on NT 4.0 with Service Pack 6, on an emulated PC.
+  The build checks the names; the behaviour was seen on NT 4.0 with Service Pack 6, on an emulated PC.
 
 - **The window.** `window/test_game.c` checks on any host its rules, the short notation, the ends of a game, and reading and
   writing games. The build compares its imports with `win32/imports-window.txt`, names found in NT 4.0's own DLLs with Service Pack
@@ -75,15 +75,17 @@ names and no folders. A report from a Windows that is missing here is welcome as
 
 | Windows | Window | Engine |
 |---|---|---|
-| NT 4.0, Service Pack 6, emulated PC | runs (2026.1) | runs, expected search (2026.1) |
+| NT 4.0, Service Pack 6, emulated PC | runs, self-test | runs, expected search |
+| ReactOS 0.4.16, emulated PC | runs, self-test | runs, expected search |
 | Server 2022 (build 20348) | runs, self-test | runs, expected search |
 | Server 2025 (build 26100) | runs, self-test | runs, expected search |
 | 11 on an ARM processor (build 26200) | runs, self-test | runs, expected search |
 | 95, 98, Me | not tried | not tried |
 | 2000, XP, Vista, 7, 8, 10, and 11 on an x86 processor | not tried | not tried |
 
-The three rows with "self-test" are from hosted machines, 29 December 2026: the window opened, three moves were played and answered, a game was written and read again. Nobody
-looked at the window there, and the machines have no sound output, so nothing was heard.
+"Self-test" means: the window opened, three moves were played and answered, a game was written and read again (29 and 30 December 2026). NT 4.0 and ReactOS ran on an emulated
+Pentium Pro PC, the other three on hosted machines, where nobody looked at the window. None of these machines had a sound output, so the sound is not tested. On NT 4.0 the released
+`KARL.EXE` of 2026.1 also gave the expected search to depth 8.
 
 Both programs need the CMOV instructions of the Pentium Pro and say so on an older processor; that message has not been seen on such a processor yet. Both use the narrow text functions,
 which Windows 95 and 98 have too; whether they run there is not known.
