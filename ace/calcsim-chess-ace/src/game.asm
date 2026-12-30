@@ -1429,7 +1429,9 @@ CMD_S:  ld      a,(USTM)
         jp      SHOWSTAT
 
 ; T: the next time control; the clocks restart
-CMD_T:  ld      a,(LEVEL)
+CMD_T:  ld      a,1                     ; the clocks begin anew, and they run
+        ld      (CLKON),a
+        ld      a,(LEVEL)
         inc     a
         cp      NLEV
         jr      c,.t1
@@ -1493,14 +1495,28 @@ CMD_M:  ld      a,(TWOPL)
 .m1:    call    DRAWPAN
         jp      SHOWSTAT
 
-; C: the clocks stop, or run again
-CMD_C:  ld      a,(CLKON)
+; C: the clocks stop, or run again; the panel says CLOCKS OFF as long as they stand
+CMD_C:  ld      hl,CLKON
+        ld      a,(hl)
         xor     1
-        ld      (CLKON),a
-        ld      hl,T_CLKOFF
-        jp      z,SETSTAT
-        ld      hl,T_CLKON
-        jp      SETSTAT
+        ld      (hl),a
+        call    DRAWPAN
+        jp      SHOWSTAT
+
+; STRLEN: HL = a 0-terminated string -> A = its length. Clobbers F
+STRLEN: push    bc
+        push    hl
+        ld      b,0
+.s1:    ld      a,(hl)
+        or      a
+        jr      z,.s2
+        inc     hl
+        inc     b
+        jr      .s1
+.s2:    ld      a,b
+        pop     hl
+        pop     bc
+        ret
 
 ; F: the board turned round
 CMD_F:  ld      a,(FLIP)

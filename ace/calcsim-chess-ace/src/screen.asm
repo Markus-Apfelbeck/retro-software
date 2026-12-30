@@ -16,7 +16,7 @@ INROW     EQU 21                ; the move being made
 INV       EQU 80h
 MARKCH    EQU 112               ; characters 112-127: four marked squares, made as they are needed
 
-; SETCHARS: our 128 characters into the character memory. Clobbers AF, BC, DE, HL
+; SETCHARS: the program's 128 characters into the character memory. Clobbers AF, BC, DE, HL
 SETCHARS:
         ld      hl,TILES
         ld      de,CHARS
@@ -120,15 +120,19 @@ PRAT:   ex      de,hl
         call    PRCH
         jr      .p1
 
-; PANEL: B = row, HL = a string, padded to column 31. Clobbers AF, C, DE, HL
+; PANEL: B = row, HL = a string, padded to column 31, and a blank before it, in column 19, where a move from 100 on has its first digit.
+; Out: HL = the place in column 19. Clobbers AF, C, DE
 PANEL:  ld      c,PANCOL
         call    PRAT
 .pad:   ld      a,l                     ; column 0 of the next row: done
         and     31
-        ret     z
+        jr      z,.end
         ld      (hl),' '
-        inc     l
-        jr      nz,.pad
+        inc     hl
+        jr      .pad
+.end:   ld      de,PANCOL - 1 - 32
+        add     hl,de
+        ld      (hl),' '
         ret
 
 ; INVERT: B = row, C = column, D = characters: inverted. Clobbers AF, D, HL
@@ -137,21 +141,6 @@ INVERT: call    SCRAD
         inc     hl
         dec     d
         jr      nz,.i1
-        ret
-
-; STRLEN: HL = a 0-terminated string -> A = its length. Clobbers F
-STRLEN: push    bc
-        push    hl
-        ld      b,0
-.s1:    ld      a,(hl)
-        or      a
-        jr      z,.s2
-        inc     hl
-        inc     b
-        jr      .s1
-.s2:    ld      a,b
-        pop     hl
-        pop     bc
         ret
 
 ; CLS: Clobbers BC, DE, HL
@@ -552,6 +541,13 @@ DRAWPAN:
         di
         call    DRAWCLKS
         ei
+        ld      hl,T_CLKOFF             ; as long as they are stopped
+        ld      a,(CLKON)
+        or      a
+        jr      z,.w0
+        ld      hl,T_NONE
+.w0:    ld      b,CLKROW + 2
+        call    PANEL
         ld      de,MSGBUF               ; "LEVEL AVG10"
         ld      hl,T_LEVEL
         call    STRCPY
@@ -614,17 +610,9 @@ DRAWLIST:
         dec     hl
 .p0:    ex      (sp),hl
         inc     hl
-        ld      a,h                     ; from move 100 on no blank behind the number
-        or      a
-        jr      nz,.big
-        ld      a,l
-        cp      100
-.big:   push    af
         call    NUMLEFT
-        pop     af
-        jr      nc,.n1
         call    .blank
-.n1:    pop     hl
+        pop     hl
         push    hl
         ld      bc,(NPL)
         bit     7,h                     ; no White move before Black's first
@@ -660,14 +648,26 @@ DRAWLIST:
 .end:   pop     hl
         xor     a
         ld      (de),a
-        ld      (MSGBUF + 12),a         ; (a promotion late in the game may be one too long)
         pop     hl
         pop     bc
         push    bc
         push    hl
-        ld      hl,MSGBUF
+        ld      hl,MSGBUF + 12
+        ld      a,(MSGBUF + 2)          ; a digit here: the number has three, and the first goes into column 19
+        sub     '0'
+        cp      10
+        push    af
+        jr      nc,.short
+        inc     hl
+.short: ld      (hl),0                  ; (a promotion late in the game may be one too long)
+        ld      de,-12
+        add     hl,de
         call    PANEL
-        pop     hl
+        pop     af
+        jr      nc,.ready
+        ld      a,(MSGBUF)
+        ld      (hl),a
+.ready: pop     hl
         pop     bc
         inc     hl
         inc     b

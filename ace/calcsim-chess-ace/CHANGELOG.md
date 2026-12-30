@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027 alpha 3, 30 Dec 2026
+
+- **CLOCKS OFF** stands in the panel as long as the clocks are stopped.
+- **`t` starts the clocks,** as its words CLOCKS ANEW say. In alpha 2 stopped clocks stayed stopped.
+- **The move list** keeps the space behind the number from move 100 on.
+- **LOADING CALCSIM CHESS, ABOUT 4 MINUTES** stands on the screen while the long part of the tape loads. The room for your own words is some 50 bytes smaller for it.
+- Engine, network and play are alpha 2's.
+
 ## 2027 alpha 2, 30 Dec 2026
 
 The first published version, for tests on real machines.
