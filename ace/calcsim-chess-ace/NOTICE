@@ -1,0 +1,33 @@
+CalcSim Chess Jupiter Ace 2027 alpha 2: notice on its parts and their terms
+
+1. The program and the engine
+
+   The program (src/, tools/, build.sh) is the project's own work, MIT
+   (LICENSE). Its rules of play, levels and commands (src/game.asm,
+   src/fen.asm) are those of CalcSim Chess ZX Spectrum, from the same
+   project. The engine is the Xaver engine (../../xaver/engine, MIT),
+   derived from MicroChess, Copyright 1976 Peter Jennings, benlo.com. The
+   men and the letters are those of CalcSim Chess ZX Spectrum, drawn for the
+   project (../../zx/calcsim-chess-zx/tools/pieces.py and font.py).
+   README.md and CHANGELOG.md are CC BY 4.0.
+
+2. The network
+
+   ../../xaver/engine/data/zx48-net16t.zn is the project's own work. In
+   xaver/ and on the tape it is MIT. It was taught with the values of
+   Stockfish 19 (GPL-3.0) and Rebel 17, both run as separate programs, and
+   also on positions and results of games in which other programs played,
+   among them games against Quirkafleeg. No code, tape or network of these
+   programs was used. README.md gives the shares, ../../xaver/NOTICE the rest.
+
+3. The commands
+
+   The letters of the commands are those of Quirkafleeg 48K by Anders
+   Strange (2026). Nothing else of that program is here.
+
+4. The machine
+
+   No ROM of the machine is here or on the tape, and the build needs none.
+   The program calls the ROM in the machine to print a line when it can't
+   start, and reads the shapes of the letters from it to put them back when
+   you leave. Jupiter Ace is a name of its owner.
