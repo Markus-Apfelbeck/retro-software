@@ -9,6 +9,7 @@
  *                                      whose published count is <= MAXN
  *   karl [uci]                      the UCI engine (uci.c)
  *   karl search D [FEN]            one fixed-depth search with UCI info lines
+ *   karl selftest [-]              the Windows program only: KARLTEST.TXT beside it (win32/selftest.c)
  *   karl bench  D [NAME=VALUE...] fixed-depth searches of the bench positions: nodes, moves
  *                                      and a signature, for the identity gate of every build
  *   karl abtest D FILE             correctness gate: for each FEN in FILE, the main search
@@ -29,6 +30,9 @@
 #include "eval.h"
 #include "uci.h"
 #include "see.h"
+#ifdef _WIN32
+#include "win32/selftest.h"
+#endif
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -135,6 +139,8 @@ static const char *bench_fens[] = {
     0
 };
 
+static u32 bench_signature;             /* of the last bench, for the self-test (win32/selftest.c) */
+
 /* The bench positions to depth D (max_nodes 0), or each searched until it has spent max_nodes
  * nodes (depth 0): a search stopped in an iteration, the only kind in which what is done with that
  * iteration (PartialRoot, Willi II.1 light) changes the move; the fixed-depth bench never stops. */
@@ -172,6 +178,7 @@ static int cmd_bench(int depth, u64 max_nodes)
         u64_to_str(res.nodes, num);
         printf("bench %d %s best %s score %d nodes %s\n", i + 1, tag, mv, res.score, num);
     }
+    bench_signature = sig;
     secs = cpu_seconds() - t0;
     u64_to_str(total, num);
     printf("bench total %s nodes %s signature %08x cpu %.2f s", tag, num, sig, secs);
@@ -580,6 +587,10 @@ int main(int argc, char **argv)
     search_init();
     if (argc < 2 || strcmp(argv[1], "uci") == 0)
         return uci_loop();
+#ifdef _WIN32
+    if (strcmp(argv[1], "selftest") == 0)
+        return karl_selftest(argc > 2, cmd_bench, &bench_signature);
+#endif
     if (strcmp(argv[1], "evaldump") == 0)
         return cmd_evaldump();
     /* The Texel commands take options too (17 Dec 2026), after their arguments: the games of an

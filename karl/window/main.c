@@ -14,6 +14,7 @@
 #include "version.h"
 #include "game.h"
 #include "pgn.h"
+#include "selftest.h"
 
 #define TWO_PLAYERS 2
 
@@ -469,6 +470,10 @@ static void from_karl(char *line)
 static void tick(void)
 {
     static long seconds[2];
+    if (selftest_on() && !selftest_tick(window, play, game_as_text)) {
+        SendMessage(window, WM_CLOSE, 0, 0);
+        return;
+    }
     settle();
     if (levels[options.level].game && game_state() == GAME_ON && spent[game_board()->side] >= levels[options.level].game) {
         game_time_over();
@@ -520,7 +525,8 @@ static void keep_options(void)
         options.height = p.rcNormalPosition.bottom - p.rcNormalPosition.top;
         options.largest = p.showCmd == SW_SHOWMAXIMIZED || (p.flags & WPF_RESTORETOMAXIMIZED);
     }
-    settings_write(&options);
+    if (!selftest_on())
+        settings_write(&options);
 }
 
 static LRESULT CALLBACK window_proc(HWND w, UINT message, WPARAM a, LPARAM b)
@@ -605,9 +611,15 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
     MSG m;
     RECT r;
 
-    (void)before, (void)line;
+    (void)before;
     instance = self;
-    settings_read(&options);
+    if (selftest_asked(line)) {
+        settings_default(&options);             /* White for the player, and the quickest level */
+        options.level = 0;
+        show = SW_SHOWNORMAL;
+        selftest_start();
+    } else
+        settings_read(&options);
     if (options.player < 0 || options.player > TWO_PLAYERS)
         options.player = WHITE;
     if (options.level < 0 || options.level >= LEVELS)
@@ -627,6 +639,8 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
     place(&r);
     w = CreateWindowA("CalcSimChess", NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, r.left, r.top, r.right - r.left, r.bottom - r.top,
                       NULL, NULL, self, NULL);
+    if (selftest_on())
+        selftest_window(w);
     if (!w)
         return 1;
     ShowWindow(w, options.largest && (show == SW_SHOWNORMAL || show == SW_SHOWDEFAULT) ? SW_SHOWMAXIMIZED : show);
@@ -637,5 +651,5 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
             TranslateMessage(&m);
             DispatchMessage(&m);
         }
-    return (int)m.wParam;
+    return selftest_on() ? selftest_code() : (int)m.wParam;
 }

@@ -11,13 +11,18 @@
 
 static const char *const names[] = { "X", "Y", "Width", "Height", "Largest", "Player", "Level", "Thinking" };
 
+void settings_default(Settings *s)
+{
+    ZeroMemory(s, sizeof *s);
+    s->level = 1;
+    s->thinking = 1;
+}
+
 void settings_read(Settings *s)
 {
     int *v = &s->x, i;
     HKEY k;
-    ZeroMemory(s, sizeof *s);
-    s->level = 1;
-    s->thinking = 1;
+    settings_default(s);
     if (RegOpenKeyExA(HKEY_CURRENT_USER, KEY, 0, KEY_READ, &k) != ERROR_SUCCESS)
         return;
     s->set = 1;

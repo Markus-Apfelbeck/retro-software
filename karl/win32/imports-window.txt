@@ -32,10 +32,15 @@ kernel32.dll CreatePipe
 kernel32.dll CreateProcessA
 kernel32.dll CreateThread
 kernel32.dll DeleteCriticalSection
+kernel32.dll DeleteFileA
 kernel32.dll DuplicateHandle
 kernel32.dll EnterCriticalSection
+kernel32.dll ExitProcess
+kernel32.dll FlushFileBuffers
 kernel32.dll FreeLibrary
+kernel32.dll GetACP
 kernel32.dll GetCurrentProcess
+kernel32.dll GetExitCodeProcess
 kernel32.dll GetLastError
 kernel32.dll GetLocalTime
 kernel32.dll GetModuleFileNameA
@@ -44,6 +49,7 @@ kernel32.dll GetProcAddress
 kernel32.dll GetProcessHeap
 kernel32.dll GetStartupInfoA
 kernel32.dll GetTickCount
+kernel32.dll GetVersion
 kernel32.dll GlobalAlloc
 kernel32.dll GlobalFree
 kernel32.dll GlobalLock
@@ -94,6 +100,7 @@ msvcrt.dll memset
 msvcrt.dll signal
 msvcrt.dll sprintf
 msvcrt.dll sscanf
+msvcrt.dll strcat
 msvcrt.dll strchr
 msvcrt.dll strcmp
 msvcrt.dll strcpy
@@ -103,6 +110,7 @@ msvcrt.dll strspn
 msvcrt.dll strstr
 msvcrt.dll strtok
 msvcrt.dll vfprintf
+msvcrt.dll vsprintf
 user32.dll AdjustWindowRect
 user32.dll BeginPaint
 user32.dll CharNextA
@@ -125,6 +133,7 @@ user32.dll FillRect
 user32.dll FrameRect
 user32.dll GetClientRect
 user32.dll GetClipboardData
+user32.dll GetDC
 user32.dll GetMessageA
 user32.dll GetParent
 user32.dll GetSubMenu
@@ -136,6 +145,7 @@ user32.dll InflateRect
 user32.dll IntersectRect
 user32.dll InvalidateRect
 user32.dll IsClipboardFormatAvailable
+user32.dll IsWindowVisible
 user32.dll LoadAcceleratorsA
 user32.dll LoadCursorA
 user32.dll LoadIconA
@@ -151,6 +161,7 @@ user32.dll PostQuitMessage
 user32.dll RedrawWindow
 user32.dll RegisterClassA
 user32.dll ReleaseCapture
+user32.dll ReleaseDC
 user32.dll SendMessageA
 user32.dll SetCapture
 user32.dll SetClipboardData

@@ -31,35 +31,41 @@ static int failed(HWND w, const char *what, const char *path)
     return 0;
 }
 
-int file_open(HWND w, char *text, int size)
+int file_read(const char *path, char *text, int size)
 {
-    char path[MAX_PATH];
     HANDLE f;
     DWORD n = 0;
     int good;
-    if (!choose(w, path, 0))
-        return 0;
     f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     good = f != INVALID_HANDLE_VALUE && ReadFile(f, text, (DWORD)size - 1, &n, NULL);
     if (f != INVALID_HANDLE_VALUE)
         CloseHandle(f);
     text[n] = 0;
-    return good ? 1 : failed(w, "This file cannot be read:", path);
+    return good;
+}
+
+int file_write(const char *path, const char *text, int size)
+{
+    HANDLE f;
+    DWORD n = 0;
+    int good;
+    f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    good = f != INVALID_HANDLE_VALUE && WriteFile(f, text, (DWORD)size, &n, NULL) && n == (DWORD)size;
+    if (f != INVALID_HANDLE_VALUE)
+        CloseHandle(f);
+    return good;
+}
+
+int file_open(HWND w, char *text, int size)
+{
+    char path[MAX_PATH];
+    return choose(w, path, 0) && (file_read(path, text, size) || failed(w, "This file cannot be read:", path));
 }
 
 int file_save(HWND w, const char *text, int size)
 {
     char path[MAX_PATH];
-    HANDLE f;
-    DWORD n = 0;
-    int good;
-    if (!choose(w, path, 1))
-        return 0;
-    f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    good = f != INVALID_HANDLE_VALUE && WriteFile(f, text, (DWORD)size, &n, NULL) && n == (DWORD)size;
-    if (f != INVALID_HANDLE_VALUE)
-        CloseHandle(f);
-    return good ? 1 : failed(w, "The game could not be written to this file:", path);
+    return choose(w, path, 1) && (file_write(path, text, size) || failed(w, "The game could not be written to this file:", path));
 }
 
 int clipboard_put(HWND w, const char *text)
