@@ -20,7 +20,7 @@ PC.
 **What two files made in this way scored.** Two finals between versions of the project's own programs, each on openings that no program had played, as far as
 the records showed,[^records] each read once.
 They were played against the version before, which had already been taught on once, without the old rows' part (see step 3). The 48K's network plays in release
-candidate 3; the 128K's is not released yet.
+candidate 3, the 128K's in its 2027 RC1.
 
 | Program | Sums | This file against the version before, self-play, 95 % | Games |
 |---|---:|---:|---:|
@@ -92,8 +92,8 @@ is not at rest. It has been rounded, resized, perhaps moved by games, and a few 
 be put down to the new positions. The old rows of the Spectrums hold 2.1 per cent of search positions themselves.
 
 **On fresh openings no twin has played yet (as of 30 December 2026, morning).** So how much of the gain in the table belongs to the new positions is not known. From now on every final has the twin as
-its third side. The winner against the network that stands decides whether it passes. The winner against its twin, on the same fresh openings, decides what may be
-said about the reason. What may be said in each case is written down before the first game.
+its third side. The winner against the network that stands decides whether it passes. The winner against its twin, on the same fresh openings, tells whether new
+and old rows together did better than the old rows alone. It doesn't give the share of the new positions, because the twin sees each old row twice as often. What may be said in each case is written down before the first game.
 
 **The twin may help or harm, even the first time.** It can't be guessed. What was seen, all of it in self-play on openings used before:
 
@@ -215,4 +215,4 @@ four functions in `trainers/net-form.h` have to follow the engine. `finish-net.c
 for 32. Training on a graphics card, as used for the larger networks, is not included. The programs are written anew to the same recipe. They are not the files that
 made the networks above, and those networks can't be made again with them alone.
 
-[^records]: Some older records of games were written in forms that the program searching them did not read until 30 December 2026. The finals quoted here are being checked again.
+[^records]: Some older records of games were written in forms that the program searching them did not read until 30 December 2026. The finals quoted here have been checked again since: none of their openings had been played before in the project's records; about 4 in 1,000 at most led to a position that an earlier game had also reached.
