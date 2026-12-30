@@ -30,6 +30,8 @@ Against the network before it, **in self-play on fresh openings,** the same cloc
 | The final, read once | 40,000 | **+33.9 Elo [+31.7, +36.1]** |
 | Repeated with a second match program | 10,000 | **+31.0 Elo [+26.7, +35.4]** |
 
+**Correction, 30 December 2026:** both were measured in the C model, on both sides with a search rule that the released program does not yet contain.
+
 **Self-play flatters.** Against other programs the gain was smaller, and the tests did not settle how large it is.
 
 ## Checks (M)

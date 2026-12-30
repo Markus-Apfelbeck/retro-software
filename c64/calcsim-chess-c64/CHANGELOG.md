@@ -82,6 +82,7 @@ them; the bot form stays 2026.9.1's, the exhibit 2026.5's.
   engine's C model; a second test with another match program gave +31.0 [+26.7, +35.4] in 10,000 pairs. 95 % intervals.
   The margins of the search are set anew as well. In self-play on openings used before they measured +3.7 Elo [+1.5, +5.9] in 36,000 pairs. Games against other programs, read after the release, did
   not show a gain, so none is claimed. (Corrected on 29 December 2026.)
+  All three figures, +33.9, +31.0 and +3.7, were measured in the C model, on both sides with a search rule that the released program does not yet contain. (Correction of 30 December 2026.)
 - **Where the network comes from.** It learned from the scores of Stockfish 19, run as a program, on positions from games of the project's own engines, and was then
   fitted by games of LEO against itself. No code and no network of another program was read or is in this one. `../../leo/net/CD00A680-ORIGIN.md` tells the steps.
   The network is published under CC BY 4.0, the program under the MIT License.

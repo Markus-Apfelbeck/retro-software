@@ -71,4 +71,5 @@ stands on files e to h. All sums share one curve of 33 points, at most 39 centip
 Stockfish 19 was run as a program, through its UCI interface only; neither its source code nor its network was read.
 
 In 40,000 pairs of games against itself on new openings, the fitted network scored +33.9 Elo [+31.7, +36.1] over its start.
+Correction, 30 December 2026: this was measured in the C model, on both sides with a search rule that the released program does not yet contain.
 That is self-play; against other programs the gain is smaller or not shown.
