@@ -1,4 +1,4 @@
-"""The disk and its texts: every line fits 40 columns, the directory names the seven files, and each binary has its AMSDOS header and its bytes."""
+"""The disk, its texts and the ROMs: every line fits 40 columns, the directory names the seven files, and each binary has its AMSDOS header and its bytes."""
 import os
 import subprocess
 import sys
@@ -7,7 +7,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DISK = os.path.join(ROOT, "build", "calcsim-chess-cpc-2026.1-alpha.1.dsk")
+DISK = os.path.join(ROOT, "build", "calcsim-chess-cpc-2026.1-alpha.2.dsk")
 BINARIES = {"CHESS.BIN": 0x8100, "ENGINE.BIN": 0x0100, "NET1.BIN": 0x4000, "NET2.BIN": 0x4000, "CACHE.BIN": 0x4000}
 
 
@@ -68,6 +68,38 @@ class Disk(unittest.TestCase):
                 with open(out, "rb") as f:
                     want = f.read()
             self.assertEqual(self.files[name][:len(want)], want, name)
+
+
+class Roms(unittest.TestCase):
+    """Four images of 16 KB. The first is a background ROM with |CHESS; the others are extension ROMs with a mark, and what they carry is what the
+    disk carries."""
+
+    @classmethod
+    def setUpClass(cls):
+        def read(name):
+            with open(os.path.join(ROOT, "build", name), "rb") as f:
+                return f.read()
+        cls.rom = [read(f"calcsim-chess-cpc-2026.1-alpha.2-{n}.rom") for n in (1, 2, 3, 4)]
+        cls.engine, cls.net = read("ENGINE.BIN"), [read("NET1.BIN"), read("NET2.BIN")]
+
+    def test_first(self):
+        r = self.rom[0]
+        self.assertEqual((len(r), r[0]), (0x4000, 1))
+        names = int.from_bytes(r[4:6], "little") - 0xC000
+        self.assertEqual(r[names:].split(b"\0")[0], b"CALCSIM CHES\xd3CHES\xd3")
+        self.assertEqual((r[6], r[9]), (0xC3, 0xC3))
+
+    def test_partners(self):
+        marks = {r[11:12] + r[4:11] for r in self.rom[1:]}
+        self.assertEqual(marks, {b"2CSCHESS", b"3CSCHESS", b"4CSCHESS"})
+        self.assertEqual(len({r[12:16] for r in self.rom[1:]}), 1)
+        self.assertIn(b"CSCHESS?" + self.rom[1][12:16], self.rom[0])
+        self.assertTrue(all((len(r), r[0]) == (0x4000, 2) for r in self.rom[1:]))
+
+    def test_contents(self):
+        self.assertEqual(self.rom[1][256:], self.engine)
+        for rom, half in zip(self.rom[2:], self.net):
+            self.assertEqual(rom[16:32] + rom[16:], half)
 
 
 if __name__ == "__main__":

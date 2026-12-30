@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.1 alpha 2, 30 Dec 2026
+
+- **The program as four expansion ROMs** of 16 KB, started with `|CHESS`. The first adds the command, the others hold the engine and the network and are found by a mark, whatever their
+  numbers. Engine, network and play are alpha 1's.
+- **Q, then Q leaves the program:** the machine starts anew, with BASIC and all its ROMs. After a fault while loading a key does the same.
+- Checked in emulation only, on a CPC 6128: the four ROMs under different numbers, with the disk system and without it, with one missing.
+
 ## 2026.1 alpha 1, 30 Dec 2026
 
 The first version, for tests on real machines.

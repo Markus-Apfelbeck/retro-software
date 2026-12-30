@@ -1,5 +1,5 @@
 CalcSim Chess CPC 2026.1
-alpha 1, 30 Dec 2026
+alpha 2, 30 Dec 2026
 For the CPC 6128. It needs 128 KB.
 
 START  Disk in drive A, then type
@@ -12,7 +12,7 @@ KEYS   Arrows or joystick 1: find a
        N new game    T take back
        S who plays White and Black
        L longest time for a move
-       O German or English
+       O German or English  Q quit
 
 PLEASE REPORT
 1 Which computer? Colour or green?

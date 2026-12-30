@@ -30,6 +30,8 @@ CASCLOS EQU     0BC7Ah                  ; CAS IN CLOSE
 CASREAD EQU     0BC83h                  ; CAS IN DIRECT
 INITBK  EQU     0BCCEh                  ; KL INIT BACK
 FRAME   EQU     0BD19h                  ; MC WAIT FLYBACK
+ROMSEL  EQU     0B90Fh                  ; KL ROM SELECT: C = a ROM; back: C, B = the one before and its state
+ROMDES  EQU     0B918h                  ; KL ROM DESELECT: C, B from ROMSEL
 KLTIME  EQU     0BD0Dh                  ; KL TIME PLEASE: DEHL = the firmware's clock, 300 a second
 KLSET   EQU     0BD10h                  ; KL TIME SET
 KMSCAN  EQU     0BDF4h                  ; KM SCAN KEYS
@@ -47,10 +49,16 @@ BUFFER  EQU     9E00h
         ENDM
 
         ORG     8100h
-START:  ld      de,0040h                ; RUN" has closed everything down: AMSDOS (ROM 7) must be woken before a file can be read
+        IFNDEF FROMROM
+        DEFINE  FROMROM 0
+        ENDIF                           ; 1: the program comes from expansion ROMs (rom.asm), not from the disk
+START:
+        IF !FROMROM
+        ld      de,0040h                ; RUN" has closed everything down: AMSDOS (ROM 7) must be woken before a file can be read
         ld      hl,0ABFFh
         ld      c,7
         call    INITBK
+        ENDIF
         ld      a,1
         call    SCRMODE
         ld      hl,INKS
@@ -147,6 +155,9 @@ START:  ld      de,0040h                ; RUN" has closed everything down: AMSDO
         cp      55h
         ld      hl,T_SMALL
         jp      nz,STOP
+        IF FROMROM
+        call    ROMS
+        ELSE
         ld      hl,FILES
 .file:  ld      a,(hl)                  ; the RAM configuration, where to, the name
         or      a
@@ -183,6 +194,7 @@ START:  ld      de,0040h                ; RUN" has closed everything down: AMSDO
         ld      a,'.'
         call    TXTOUT
         jr      .file
+        ENDIF
 .loaded:
         ld      hl,RST38                ; the firmware's interrupt entry, to be put back after every engine call
         ld      de,IRQ0
@@ -635,12 +647,15 @@ CAPITAL: cp     'a'
         ret     nc
         sub     20h
         ret
-; ORDER: Z and HL = the routine if the key A is one of the five orders
+; ORDER: Z and HL = the routine if the key A is one of the six orders
 ORDER:  ld      hl,NEWGAME
         cp      'N'
         ret     z
         ld      hl,LANGUAGE
         cp      'O'
+        ret     z
+        ld      hl,QUIT
+        cp      'Q'
         ret     z
         ld      hl,BACK
         cp      'T'
@@ -1373,7 +1388,116 @@ ENDS:   DW      T_MATE,T_STALE,T_FIFTY,T_THREE,T_FEW
 
 FAILED: ld      hl,T_FAIL
 STOP:   call    PRINT
-.stop:  jr      .stop
+        ld      hl,T_KEY
+        call    PRINT
+.wait:  call    KMREAD
+        jr      nc,.wait
+RESET:  rst     0                       ; the machine starts anew, with BASIC and all its ROMs
+; QUIT: Q, and Q once more
+QUIT:   SAY     T_QUIT
+        call    KEY
+        cp      'Q'
+        jr      z,RESET
+        jp      TURN
+        IF FROMROM
+; ROMS: finds the three partner ROMs, whatever their numbers, and copies them to where the disk version loads its files. A partner has the mark
+; ROMMARK in its bytes 4 to 15; the last four of them are the same in ROMs of one build alone
+ROMS:   ld      hl,PARTS
+.part:  ld      a,(hl)                  ; the RAM configuration, or 0
+        or      a
+        jr      z,.values
+        push    hl
+        inc     hl
+        ld      a,(hl)                  ; the partner's digit
+        ld      (ROMMARK + 7),a
+        ld      (T_LACKN),a
+        ld      c,0
+.number: push   bc
+        call    ROMSEL                  ; C = the ROM and B = the state before
+        push    bc
+        ld      hl,ROMMARK
+        ld      de,0C004h
+        ld      b,12
+.same:  ld      a,(de)
+        cp      (hl)
+        jr      nz,.other
+        inc     hl
+        inc     de
+        djnz    .same
+        pop     bc
+        pop     hl                      ; (its number)
+        pop     hl
+        push    bc
+        ld      b,7Fh
+        ld      a,(hl)
+        out     (c),a
+        inc     hl
+        inc     hl
+        ld      e,(hl)                  ; from, to, how many
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        push    de
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        inc     hl
+        ld      c,(hl)
+        inc     hl
+        ld      b,(hl)
+        inc     hl
+        ex      (sp),hl
+        ldir
+        ld      hl,4010h                ; the network's first 16 bytes gave their place to the mark: they are as the next ones (mkrom.py)
+        ld      de,4000h
+        ld      c,16
+        cp      0C0h
+        jr      z,.engine
+        ldir
+.engine: ld     bc,7FC0h
+        out     (c),c
+        pop     hl
+        pop     bc
+        call    ROMDES
+        ld      a,'.'
+        call    TXTOUT
+        jr      .part
+.other: pop     bc
+        call    ROMDES
+        pop     bc
+        inc     c
+        ld      a,c
+        cp      252
+        jr      nz,.number
+        pop     hl
+        ld      hl,T_LACK
+        jp      STOP
+.values: ld     bc,7FC7h                ; bank 7: empty but for the code that keeps values
+        out     (c),c
+        ld      hl,4000h
+        ld      de,4001h
+        ld      bc,37FFh
+        ld      (hl),l
+        ldir
+        ld      hl,VALCODE
+        ld      de,4500h
+        ld      bc,VALEND - VALCODE
+        ldir
+        ld      bc,7FC0h
+        out     (c),c
+        ret
+PARTS:  DB      0C0h,'2'
+        DW      0C100h,0100h,3F00h
+        DB      0C4h,'3'
+        DW      0C000h,4000h,4000h
+        DB      0C5h,'4'
+        DW      0C000h,4000h,4000h
+        DB      0
+ROMMARK: DB     "CSCHESS?"
+        INCBIN  "gen/build.id"          ; four bytes from the engine and the network
+VALCODE: INCBIN "gen/values.bin"
+VALEND:
+        ENDIF
 
 INKS:   DB      0,26,25,15              ; black; bright white; the light squares pastel yellow; the dark ones orange
 TTBANK: DB      0C6h
@@ -1400,6 +1524,13 @@ SIDES:  DB      1                       ; bit 0: the visitor has White; bit 1: B
         MACRO   AT X, Y
         DB      31,X,Y
         ENDM
+T_KEY:  AT      7,22
+        DB      "Any key starts the machine anew.",0FFh
+        IF FROMROM
+T_LACK: AT      10,20
+        DB      "ROM "
+T_LACKN: DB     "2 of 4 is missing.",0FFh
+        ENDIF
 T_SMALL: AT     7,20
         DB      "This program needs 128 KB.",0FFh
 T_FIGURE: DB    15,1
@@ -1411,7 +1542,7 @@ T_LOAD: DB      12
         AT      14,14
         DB      "loading"
         AT      11,16
-        DB      "alpha 1, 30 Dec 2026"
+        DB      "alpha 2, 30 Dec 2026"
         AT      14,17
         DB      0FFh
 ; The texts, English and German, each with its place; both blocks are built alike, byte for byte (PHRASE)
@@ -1426,14 +1557,14 @@ T_PAGE:
         AT      27,2
         DB      15,2,"CPC, Xaver V"
         AT      27,3
-        DB      "alpha 1,"
+        DB      "alpha 2,"
         AT      27,4
         DB      "30 Dec 2026"
         DB      15,1
         AT      3,25
         DB      "a  b  c  d  e  f  g  h"
         AT      27,21
-        DB      15,2,"O Deutsch"
+        DB      15,2,"O DE    Q quit"
         AT      27,22
         DB      "Arrows, ENTER"
         AT      27,23
@@ -1462,6 +1593,10 @@ T_SIDEN:
         DB      "Black  "
         DB      0FFh
         DB      "both   "
+        DB      0FFh
+T_QUIT:
+        AT      27,20
+        DB      "Quit? Q     "
         DB      0FFh
 T_YOURS:
         AT      27,20
@@ -1542,14 +1677,14 @@ G_PAGE:
         AT      27,2
         DB      15,2,"CPC, Xaver V"
         AT      27,3
-        DB      "alpha 1,"
+        DB      "alpha 2,"
         AT      27,4
         DB      "30 Dec 2026"
         DB      15,1
         AT      3,25
         DB      "a  b  c  d  e  f  g  h"
         AT      27,21
-        DB      15,2,"O English"
+        DB      15,2,"O EN    Q Ende"
         AT      27,22
         DB      "Pfeile, ENTER"
         AT      27,23
@@ -1578,6 +1713,10 @@ G_SIDEN:
         DB      "Schwarz"
         DB      0FFh
         DB      "beide  "
+        DB      0FFh
+G_QUIT:
+        AT      27,20
+        DB      "Beenden? Q  "
         DB      0FFh
 G_YOURS:
         AT      27,20
@@ -1693,4 +1832,8 @@ MOVES   EQU     TICKSP
 VAREND  EQU     MOVES + 3 * MAXNP
         ASSERT  MOVES <= BUFFER && VAREND <= 0A600h ; (the list of moves may lie over the buffer: no file is open during a game)
         DISPLAY "program 8100h-",/H,PROGEND,", its cells to ",/H,VAREND
+        IF FROMROM
+        SAVEBIN "../build/PROGRAM.BIN",8100h,PROGEND - 8100h
+        ELSE
         SAVEBIN "../build/CHESS.BIN",8100h,PROGEND - 8100h
+        ENDIF
