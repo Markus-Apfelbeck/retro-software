@@ -17,10 +17,12 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || { echo "Python 
 mkdir -p build src/gen; rm -f "build/$tape"
 [ "${ENGINE_READY:-}" ] || sh "$X/build.sh" > build/engine.log 2>&1 || { cat build/engine.log; exit 1; }
 var() { sed -n "s/^$1=\"\(.*\)\"\$/\1/p" "$X/build.sh" | head -1; }     # the engine's options as xaver/build.sh has them
-SPEED=$(var SPEED); NET48=$(var NET48 | sed 's/ \${NUM48:-}//'); ZN48=$(var ZN48)
+SPEED=$(var SPEED); NET48=$(var NET48 | sed 's/ \${NUM48:-}//')
+ZN48="data/zx48-net16t.zn:32:85,279,300,447,889:4"        # its network is that of the Spectrum's 2027 RC3; xaver/build.sh has gone on to 2027 RC4's
 [ -n "$SPEED" ] && [ -n "$NET48" ] && [ -n "$ZN48" ] || { echo "no options in xaver/build.sh"; exit 1; }
+mkdir -p build/net48; (cd "$X/engine" && python3 -B tools/net48.py inc $ZN48 "$here/build/net48") || exit 1
 clean() { echo "$1" | grep -E "rror:|spare"; echo "$1" | grep -q "^Errors: 0,"; }      # sjasmplus writes its output even after an error
-log=$(cd "$X/engine/src" && sjasmplus --nologo --sym="$here/build/engine.sym" -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFTTOB=1 $SPEED -DFUN0=1 $NET48 -DKTRAM=5800h -I../build/net48 core.asm 2>&1)
+log=$(cd "$X/engine/src" && sjasmplus --nologo --sym="$here/build/engine.sym" -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFTTOB=1 $SPEED -DFUN0=1 $NET48 -DKTRAM=5800h -I"$here/build/net48" core.asm 2>&1)
 clean "$log" || { echo "$log" | tail -5; echo "BUILD FAILED: the engine"; exit 1; }
 (cd "$X/engine" && python3 -B tools/net48.py join $ZN48 build/core.bin build/core.n48 "$here/build/engine") || exit 1
 rm -f "$X/engine/build/core.bin" "$X"/engine/build/core.n4?
