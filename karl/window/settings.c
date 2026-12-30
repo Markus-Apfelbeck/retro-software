@@ -18,7 +18,7 @@ void settings_default(Settings *s)
     ZeroMemory(s, sizeof *s);
     s->level = 1;
     s->thinking = 1;
-    s->book = 1;
+    s->book = 0;                        /* it cost strength against the network of 32 sums (CHANGELOG.md) */
 }
 
 void settings_read(Settings *s)

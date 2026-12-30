@@ -15,13 +15,13 @@ year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
 - **Bishop and knight against the bare king.** Karl drove the king to any edge, but the mate is possible only in the two corners of the bishop's colour. Against a perfect
   defender it now mates from 398 of 400 won positions at 185,268 nodes a move, before from 29. One of the other two ended by the fifty-move rule, one in stalemate.
 - **An opening book from Karl's own searches** (`book/`, UCI option `OwnBook`). `book/grow.py` grows a tree from the starting position,
-  each position searched by Karl itself; no other program's book, games or scores are used. The window has it on, the UCI program
-  off. The book has 40,052 moves in 9,053 positions, none later than the eighth half-move.
+  each position searched by Karl itself; no other program's book, games or scores are used. It is off at the start; the window's Level
+  menu switches it on. The book has 40,052 moves in 9,053 positions, none later than the eighth half-move. It was grown with the network of 2026.1.
   A test looked for harm: Karl with the book against the same Karl without it, 200,000 nodes a move for both, on a modern computer. It
-  began from the book's own positions after 4 and 5 half-moves, each played with both colours. By its rule, written down before the
-  first game, it ended after 3,400 games: 50.2 % for the book, 95 % interval 49.0 to 51.4 %. No harm of 10 Elo or more was found, so the
-  window starts with the book on. The score was looked at after every 200 games, which makes such a figure a little too high; it shows
-  no gain in strength. The book was grown and tested with the network of 2026.1, not yet with the larger one.
+  began from the book's own positions after 4 and 5 half-moves, each played with both colours, and its rule was written down before the
+  first game. With the network of 2026.1 it ended after 3,400 games with 50.2 % for the book, 95 % interval 49.0 to 51.4 %: no harm of 10 Elo or more. With the
+  larger network, the same test ended after 1,400 games with 47.4 %, 45.6 to 49.3 %: the book costs strength, so the window starts with it off. The score was looked at again and
+  again, which makes such figures a little too high or too low.
 - **Eight weaker opponents** (`uci/skill.c`, UCI option `Skill`; Level, Weaker Play). A weak Karl looks at each move only a few plies
   deep and misjudges it by chance. In Karl's own games, 200 for each pair of neighbours, `Skill` 2 to 8 scored 78 to 91 % against the
   one below (+222 to +407 Elo), and Karl at 20,000 nodes a move scored 93 % against `Skill` 8 (+443). These are differences among Karl's own
