@@ -11,6 +11,7 @@ Each is one file without other sources; `nettrain-wide.py` has its inner loop in
 | `nettrain-first.py` | 4 or 8 sums that correct a hand-made evaluation | Xaver's first networks, for the MSX |
 | `nettrain-wide.py`, `nettrain-wide.c` | the same with up to 32 sums and king buckets | Xaver, three of them |
 | `nettrain-small.c` | 4 to 16 sums on top of the material or of a hand-made evaluation; with `-DTIED=100` the form of the released C64 network | LEO on the 6502 |
+| `teach-on.c`, `finish-net.c`, `net-check.c`, `net-form.h` | teach a finished network on, make whole-numbered networks of several lengths, compare them with the engine: [`TEACHING-ON.md`](../TEACHING-ON.md) | one shape, Karl's |
 | `scale-net.py` | brings a network of `nettrain-small.c` to another size of centipawns; it rounds once, from the unrounded outputs that the trainer writes beside the network. Test: `python3 test_scale_net.py` | LEO on the 6502 |
 
 - **What each switch means** stands at the head of the program. What is known of a network's recipe stands on its family's page in `networks/`.

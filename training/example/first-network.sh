@@ -6,8 +6,8 @@
 # 3. A network of 16 sums learns to foretell score and result together.
 # 4. Karl is built with this network and plays 200 games against its teacher.
 #
-# With the default of 8,000 games this took nine minutes on one core of a modern computer. The network then scored 47.0 % in 200 games against its
-# teacher, which leaves open which of the two is stronger. It shows how the parts fit together. It does not make a strong
+# With the default of 8,000 games this took three to nine minutes on one core of a modern computer. The network then scored 47.0 % in 200 games against its
+# teacher on one computer and 42.8 % on another: the compiler changes the last digits of a training, and 200 games leave 6 to 7 points open. It shows how the parts fit together. It does not make a strong
 # network: the one that Karl I NN16 plays with was taught by 350,000 games searched four plies deeper.
 set -eu
 GAMES=${1:-8000}
