@@ -1,5 +1,5 @@
 CalcSim Chess CPC 2026.1
-alpha 2, 30 Dec 2026
+alpha 3, 30 Dec 2026
 For the CPC 6128. It needs 128 KB.
 
 START  Disk in drive A, then type
@@ -10,9 +10,12 @@ KEYS   Arrows or joystick 1: find a
        square. ENTER, COPY, space or
        fire: take it. Or type E2E4
        N new game    T take back
-       S who plays White and Black
-       L longest time for a move
+       S your side: White, Black, both,
+         none (it plays itself)
+       L level: average seconds a move
        O German or English  Q quit
+       Pawn on the last rank: Q R B N,
+       fire, ENTER: queen; ESC: no move
 
 PLEASE REPORT
 1 Which computer? Colour or green?

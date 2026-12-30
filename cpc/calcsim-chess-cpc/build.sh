@@ -11,7 +11,7 @@
 # Needs: sjasmplus 1.21.0 and Python 3. ENGINE_READY=1 leaves out step (1), for work on the program alone.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); cd "$here"; mkdir -p build src/gen
-rel=2026.1-alpha.2; E=../../xaver/engine/build; out=calcsim-chess-cpc-$rel.dsk
+rel=2026.1-alpha.3; E=../../xaver/engine/build; out=calcsim-chess-cpc-$rel.dsk
 [ "${ENGINE_READY:-}" ] || sh ../../xaver/build.sh > build/engine.log 2>&1 || { cat build/engine.log; exit 1; }
 awk '$1=="API_TAB:"||$1=="TIMER:"||$1=="MAXNP:"{sub(":","",$1);print $1" "$2" "$3}' $E/cpcn.sym > src/gen/engine.inc
 python3 -B tools/pieces.py src/gen/pieces.inc

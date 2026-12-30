@@ -32,6 +32,8 @@ INITBK  EQU     0BCCEh                  ; KL INIT BACK
 FRAME   EQU     0BD19h                  ; MC WAIT FLYBACK
 ROMSEL  EQU     0B90Fh                  ; KL ROM SELECT: C = a ROM; back: C, B = the one before and its state
 ROMDES  EQU     0B918h                  ; KL ROM DESELECT: C, B from ROMSEL
+KEPT    EQU     5000h                   ; bank 7: 2,048 values and their keys (xaver/engine/src/ncache.asm, NCTAB)
+KEPTLEN EQU     5 * 800h
 KLTIME  EQU     0BD0Dh                  ; KL TIME PLEASE: DEHL = the firmware's clock, 300 a second
 KLSET   EQU     0BD10h                  ; KL TIME SET
 KMSCAN  EQU     0BDF4h                  ; KM SCAN KEYS
@@ -209,7 +211,19 @@ START:
         ld      bc,(TIMER)              ; (its memory began with anything)
         ld      (STARTED),bc
         ld      (ENAME),hl
-NEWGAME: API    1
+NEWGAME: API    1                       ; the engine begins as after loading (FNGC) ...
+        ld      bc,7FC7h                ; ... and the values it has kept by position go too: they are right, but a search that finds them is
+        out     (c),c                   ; faster, gets further in its time and may choose another move
+        ld      hl,KEPT
+        ld      de,KEPT + 1
+        ld      bc,KEPTLEN - 1
+        ld      (hl),0
+        ldir
+        ld      bc,7FC0h
+        out     (c),c
+        ld      hl,4 * 256 + 14h        ; the frame on e2 (CUR, FILE)
+        ld      (CUR),hl
+        call    NEWACC
         ld      hl,DIGITS               ; the clock starts again
         ld      b,5
         xor     a
@@ -239,12 +253,23 @@ TURN:   call    IDLE
         ld      hl,SIDES
         and     (hl)
         jp      z,ENGINE
-        SAY     T_YOURS
+        call    WHOSE
         call    ASK                     ; HL = where to go on; for MOVED B, C = from, to
         jp      (hl)
 
-MOVED:  call    PROMO                   ; D = the piece a pawn becomes
-        push    bc
+MOVED:  call    LASTRANK
+        ld      d,0
+        jr      nz,.play
+        call    LEGAL                   ; a pawn's last step: the piece is asked for only if the step is legal
+        jr      z,.ask
+        SAY     T_NO
+        call    PAUSE
+        call    EMPTY                   ; (the piece's letter may have been typed with the move: N would begin a new game)
+        jp      TURN
+.ask:
+        call    PROMO                   ; D = the piece
+        jp      c,TURN                  ; given up
+.play:  push    bc
         push    de
         API     4
         pop     de
@@ -307,6 +332,7 @@ LEVEL:  ld      a,(LEV)
         inc     a
         and     3
         ld      (LEV),a
+        call    NEWACC
         call    SHOWLEV
         jp      TURN
 
@@ -320,20 +346,7 @@ ENGINE: ld      a,(SIDES)               ; the machine against itself: between tw
         jr      nz,.go
         jp      (hl)
 .go:    SAY     T_THINK
-        ld      a,(LEV)
-        add     a,a
-        ld      e,a
-        ld      d,0
-        ld      hl,TIMES
-        add     hl,de
-        ld      e,(hl)
-        inc     hl
-        ld      d,(hl)
-        ex      de,hl
-        ld      b,h                     ; the soft limit: half of the hard one
-        ld      c,l
-        srl     b
-        rr      c
+        call    BUDGET                  ; HL, BC = the hard and the soft limit
         ld      de,0                    ; no limit of positions
         ld      a,4                     ; (bit 2: BC holds)
         API     6
@@ -341,6 +354,10 @@ ENGINE: ld      a,(SIDES)               ; the machine against itself: between tw
         ld      bc,38
         ldir
         call    CATCHUP
+        call    ACCOUNT
+        ld      a,(SIDES)               ; what was typed while it thought is dropped: nobody saw it. (The machine against itself: it stays, ENGINE asks)
+        or      a
+        call    nz,EMPTY
         ld      a,1
         ld      (HAVE),a
         call    FACTS
@@ -359,9 +376,210 @@ ENGINE: ld      a,(SIDES)               ; the machine against itself: between tw
         call    NOTE
         jp      TURN
 
-; PROMO: D = 7 5 6 2 (queen, bishop, rook, knight) for the move B, C if a pawn reaches the last rank, else 0. Keeps BC
-PROMO:  ld      d,0
-        ld      hl,BUF
+; ---- the time for a move ---------------------------------------------------------------------------------------------------------------------
+; A level is an average, by the rule of CalcSim Chess ZX Spectrum (game.asm there, AVGLIM; first CalcSim Chess C64's). With A the average in ticks:
+;   BANK   what the moves have saved against A; an eighth of it is lent to the next: S = A + BANK / 8, held to 3/8 A .. 13/8 A. S is the soft limit:
+;          there the engine begins no new depth, and at half of it if its move and value are steady
+;   SLACK  what the next move may take so that the mean stays below 17/15 of the level: every move adds L = 35/32 A - ASIDE less its ticks. The
+;          hard limit, which breaks a depth off, is min(2 A, 9/4 S, SLACK + L - 12)
+; A decided game (two values in a row of 700 or more, or of -500 or less) gets a quarter of the average while a pawn is on the board; a move
+; shortened that way stays out of both accounts.
+ASIDE   EQU     25                      ; ticks a move costs beside its search: drawing, lists, rules (measured)
+STLO    EQU     500
+STHI    EQU     700
+NEWACC: ld      hl,0                    ; a new game, a new level
+        ld      (BANK),hl
+        ld      (STATE),hl
+        ld      hl,-50
+        ld      (SLACK),hl
+        ret
+; BUDGET: HL = the hard limit, BC = the soft one, in ticks. Clobbers AF, DE
+BUDGET: ld      a,(LEV)
+        add     a,a
+        ld      e,a
+        ld      d,0
+        ld      hl,AVGS
+        add     hl,de
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        ld      (AVT),de
+        ld      hl,(BANK)
+        ld      b,3
+.eighth: sra    h
+        rr      l
+        djnz    .eighth
+        add     hl,de                   ; S = A + BANK / 8
+        push    hl
+        ld      h,d
+        ld      l,e
+        srl     d
+        rr      e
+        push    de                      ; A / 2
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        push    de                      ; A / 8
+        add     hl,de
+        pop     bc
+        pop     de
+        add     hl,de
+        ex      de,hl                   ; DE = 13/8 A; HL = A / 2
+        or      a
+        sbc     hl,bc                   ; HL = 3/8 A
+        ld      b,h
+        ld      c,l
+        pop     hl                      ; S
+        call    LESS
+        jr      c,.high
+        ex      de,hl                   ; above 13/8 A
+.high:  ld      d,b
+        ld      e,c
+        call    LESS
+        jr      nc,.low
+        ex      de,hl                   ; below 3/8 A
+.low:   xor     a
+        ld      (STATE + 1),a
+        ld      a,(STATE)
+        and     0Fh
+        cp      5                       ; won twice
+        jr      z,.decided
+        cp      10                      ; lost twice
+        jr      nz,.soft
+.decided: push  hl
+        ld      hl,BUF                  ; a pawn on the board? Without one the mate is worth its time
+        ld      b,64
+.pawn:  ld      a,(hl)
+        inc     hl
+        and     7
+        dec     a
+        jr      z,.quarter
+        djnz    .pawn
+        pop     hl
+        jr      .soft
+.quarter: inc   a
+        ld      (STATE + 1),a           ; this move is shortened
+        pop     hl
+        ld      hl,(AVT)
+        srl     h
+        rr      l
+        srl     h
+        rr      l
+.soft:  push    hl                      ; S
+        ld      d,h
+        ld      e,l
+        add     hl,hl
+        srl     d
+        rr      e
+        srl     d
+        rr      e
+        add     hl,de                   ; 9/4 S
+        ex      de,hl
+        ld      hl,(AVT)
+        add     hl,hl
+        call    SMALLER                 ; min(2 A, 9/4 S)
+        push    hl
+        call    SHARE
+        ld      hl,(SLACK)
+        add     hl,de
+        ld      de,12
+        or      a
+        sbc     hl,de
+        jp      p,.slack
+        ld      hl,36
+.slack: pop     de
+        call    SMALLER
+        ld      a,h
+        or      l
+        jr      nz,.ok
+        inc     hl
+.ok:    pop     bc
+        ret
+; ACCOUNT: after a search (RES): both accounts and the state of the game. Clobbers all
+ACCOUNT: ld     a,(RES + 6)             ; an only move was not searched
+        or      a
+        ret     nz
+        ld      a,(STATE + 1)
+        or      a
+        jr      nz,.judge
+        ld      hl,(BANK)
+        ld      de,(AVT)
+        call    ADDLESS
+        ld      (BANK),hl
+        call    SHARE
+        ld      hl,(SLACK)
+        call    ADDLESS
+        ld      (SLACK),hl
+.judge: ld      hl,(RES + 3)            ; the value for the engine's side, 8000h = 0
+        ld      de,8000h + STHI
+        xor     a
+        sbc     hl,de
+        jr      nc,.won
+        ld      de,STHI + STLO - 1
+        add     hl,de
+        jr      c,.between
+        inc     a
+.won:   inc     a
+.between: ld    hl,STATE                ; two bits a value: 1 won, 2 lost
+        sla     (hl)
+        sla     (hl)
+        or      (hl)
+        ld      (hl),a
+        ret
+; SHARE: DE = L = A + A/16 + A/32 - ASIDE. Clobbers HL
+SHARE:  ld      hl,(AVT)
+        ld      d,h
+        ld      e,l
+        push    bc
+        ld      b,4
+.s:     srl     d
+        rr      e
+        djnz    .s
+        pop     bc
+        add     hl,de
+        srl     d
+        rr      e
+        add     hl,de
+        ld      de,-ASIDE
+        add     hl,de
+        ex      de,hl
+        ret
+; ADDLESS: HL = min(HL + DE - the search's ticks, 16383), signed. Clobbers AF, DE
+ADDLESS: add    hl,de
+        ld      de,(RES + 11)
+        or      a
+        sbc     hl,de
+        ld      de,16383
+        call    LESS
+        ret     c
+        ex      de,hl
+        ret
+; LESS: carry = HL < DE, signed. SMALLER: HL = min(HL, DE), unsigned. Clobber AF
+LESS:   ld      a,h
+        xor     d
+        jp      m,.signs
+        push    hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        ret
+.signs: ld      a,h
+        rla
+        ret
+SMALLER: push   hl
+        or      a
+        sbc     hl,de
+        pop     hl
+        ret     c
+        ex      de,hl
+        ret
+EMPTY:  call    KMREAD
+        jr      c,EMPTY
+        ret
+
+; LASTRANK: Z if the move B, C takes a pawn to the last rank. LEGAL: Z if the move B, C is legal. Both keep BC
+LASTRANK: ld    hl,BUF
         ld      a,b
         call    MANAT
         and     7
@@ -369,37 +587,70 @@ PROMO:  ld      d,0
         ret     nz
         ld      a,c
         and     70h
-        jr      z,.ask
+        ret     z
         cp      70h
-        ret     nz
-.ask:   push    bc
+        ret
+LEGAL:  push    bc
+        API     3                       ; HL = the legal moves, four bytes each: from, to, two more; BC = how many
+        pop     de
+.move:  ld      a,(hl)
+        inc     hl
+        cp      d
+        jr      nz,.next
+        ld      a,(hl)
+        cp      e
+        jr      z,.end
+.next:  inc     hl
+        inc     hl
+        inc     hl
+        dec     bc
+        ld      a,b
+        or      c
+        jr      nz,.move
+        dec     a                       ; NZ
+.end:   ld      b,d
+        ld      c,e
+        ret
+; PROMO: asks for the piece: D = 7 6 5 2 (queen, rook, bishop, knight) by its letter; ENTER, COPY, space and fire give the queen; ESC and DEL
+; give the move up (carry). Keeps BC
+PROMO:  push    bc
         SAY     T_PROMO
         pop     bc
 .key:   call    KEY
-        cp      0Dh
+        ld      hl,.queen
+        ld      e,3
+.q:     cp      (hl)
+        inc     hl
         ld      d,7
+        ret     z                       ; (carry clear)
+        dec     e
+        jr      nz,.q
+        cp      0FCh                    ; ESC
+        scf
+        ret     z
+        cp      7Fh                     ; DEL
+        scf
         ret     z
         push    af
         ld      hl,T_KINDS
         ld      de,(LANG)
         add     hl,de
         pop     af
-        cp      (hl)
-        ld      d,7
-        ret     z
+        ld      e,4
+.k:     cp      (hl)
         inc     hl
-        cp      (hl)
-        ld      d,6
-        ret     z
-        inc     hl
-        cp      (hl)
-        ld      d,5
-        ret     z
-        inc     hl
-        cp      (hl)
-        ld      d,2
-        ret     z
+        jr      z,.kind
+        dec     e
+        jr      nz,.k
         jr      .key
+.kind:  ld      hl,.kinds - 1           ; E = 4 for the first letter
+        ld      d,0
+        add     hl,de
+        ld      d,(hl)
+        or      a
+        ret
+.queen: DB      0Dh," ",0E0h
+.kinds: DB      2,5,6,7
 ; MANAT: A = the man on the 0x88 square A of the board at HL. Clobbers HL
 MANAT:  push    de
         ld      e,a
@@ -666,11 +917,39 @@ ORDER:  ld      hl,NEWGAME
         ld      hl,LEVEL
         cp      'L'
         ret
+; WHOSE: "Your move"; with two players whose it is
+WHOSE:  ld      hl,T_YOURS
+        ld      a,(SIDES)
+        cp      3
+        jr      nz,.say
+        ld      a,(BUF + 64 + 32)
+        or      a
+        ld      hl,T_WHITE
+        jr      z,.say
+        ld      hl,T_BLACK
+.say:   jp      PHRASE
+; OWN: Z if a man of the side to move stands on the square CUR. Clobbers AF, BC, HL
+OWN:    ld      hl,BUF
+        ld      a,(CUR)
+        call    MANAT
+        dec     a                       ; 1 to 7 White, 9 to 15 Black, 0 nobody: less one, bit 3 is the side and an empty square 0FFh
+        cp      0FFh
+        jr      z,.none
+        ld      hl,BUF + 64 + 32
+        xor     (hl)
+        and     8
+        ret
+.none:  or      a                       ; NZ
+        ret
 ; ASK: the visitor's move by the cursor keys with ENTER, COPY or space, or typed (E2E4). HL = where to go on, B, C = from, to
 ASK:    xor     a
         ld      (HALF),a
         call    CURSOR
 .key:   call    KEY
+        cp      0FCh                    ; ESC, DEL: what is taken is let go
+        jp      z,.free
+        cp      7Fh
+        jp      z,.free
         cp      0F0h
         jr      c,.typed
         cp      0F4h
@@ -709,7 +988,7 @@ ASK:    xor     a
         cp      0E0h                    ; COPY
         jr      z,.take
         call    ORDER
-        jr      z,.order
+        jp      z,.order
         ld      c,a
         sub     'A'
         cp      8
@@ -731,26 +1010,46 @@ ASK:    xor     a
         pop     af
         ld      (CUR),a
         call    CURSOR
-.take:  ld      a,(HALF)
-        or      a
-        jr      nz,.to
-        inc     a
+.take:  call    OWN
+        ld      a,(HALF)
+        jr      nz,.other
+        or      a                       ; an own man: taken, or taken instead of the first one
+        jr      z,.first
+        ld      a,(FROM)
+        ld      b,a
+        call    CHOSEN
+        ld      a,(CUR)
+        cp      b
+        jr      z,.free2                ; the same square again: let go
+.first: ld      a,1
         ld      (HALF),a
         ld      a,(CUR)
         ld      (FROM),a
         ld      b,a
         call    CHOSEN
+.ready: call    WHOSE
         jp      .key
-.to:    ld      a,(CUR)
-        ld      c,a
+.free:  ld      a,(HALF)
+        or      a
+        jr      z,.ready
         ld      a,(FROM)
+        ld      b,a
+        call    CHOSEN
+.free2: xor     a
+        ld      (HALF),a
+        jr      .ready
+.other: or      a
+        jr      nz,.to
+        SAY     T_WRONG                 ; no man of the side to move: nothing is taken
+        jp      .key
+.to:    ld      a,(FROM)
         ld      b,a
         call    CHOSEN
         call    CURSOR
         ld      a,(FROM)
         ld      b,a
-        cp      c
-        jp      z,ASK                   ; the same square again: chosen by mistake
+        ld      a,(CUR)
+        ld      c,a
         ld      hl,MOVED
         ret
 .order: push    hl                      ; the frames away first: BOARD draws only what has changed
@@ -1131,6 +1430,81 @@ NOTE:   ld      a,d
         pop     hl
         inc     hl
         ld      (NMOVE),hl
+; ADDMOVE: the newest half-move alone into the list; the firmware takes 3 ms for a letter, and LIST writes a hundred
+        dec     hl
+        push    hl
+        srl     h
+        rr      l                       ; its move, from 0; carry: Black's
+        push    af
+        ld      a,6
+        ld      de,7
+        or      a
+        sbc     hl,de
+        jr      nc,.full                ; the seventh line is the last
+        add     hl,de
+        ld      a,l
+.full:  add     a,8                     ; the line on the screen
+        ld      b,a
+        pop     af
+        jr      c,.black
+        ld      hl,(NMOVE)
+        ld      de,15
+        or      a
+        sbc     hl,de
+        call    nc,SCROLL
+        ld      c,26
+        call    .at
+        pop     hl
+        push    hl
+        srl     h
+        rr      l
+        inc     hl
+        ld      e,3
+        call    NUM
+        pop     hl
+        push    hl
+        call    HALFM
+        pop     hl
+        inc     hl                      ; (blanks: Black has not moved)
+        jp      HALFM
+.black: ld      c,35
+        call    .at
+        pop     hl
+        jp      HALFM
+.at:    ld      a,31
+        call    TXTOUT
+        ld      a,c
+        call    TXTOUT
+        ld      a,b
+        jp      TXTOUT
+; SCROLL: the list's lines 9 to 14 one up, on the screen itself. Keeps BC
+SCROLL: push    bc
+        ld      hl,0C000h + 8 * 80 + 50
+        ld      a,8                     ; the eight rows of dots
+.dots:  push    hl
+        push    af
+        ld      de,-80
+        ex      de,hl
+        add     hl,de
+        ex      de,hl
+        ld      a,6
+.text:  ld      bc,30
+        ldir
+        ld      bc,50
+        add     hl,bc
+        ex      de,hl
+        add     hl,bc
+        ex      de,hl
+        dec     a
+        jr      nz,.text
+        pop     af
+        pop     hl
+        ld      bc,800h
+        add     hl,bc
+        dec     a
+        jr      nz,.dots
+        pop     bc
+        ret
 ; LIST: the last seven moves of both sides
 LIST:   ld      hl,(NMOVE)
         inc     hl
@@ -1515,11 +1889,11 @@ FILES:  DB      0C0h
         DW      4000h
         DB      "CACHE .BIN"
         DB      0
-TIMES:  DW      250,500,1500,3000       ; fiftieths of a second at most
-LEVN:   DB      " 5 s  ",0FFh,0,"10 s  ",0FFh,0,"30 s  ",0FFh,0,"60 s  ",0FFh,0
+AVGS:   DW      5 * 50 - ASIDE, 10 * 50 - ASIDE, 30 * 50 - ASIDE, 60 * 50 - ASIDE ; the levels' averages for the search, in ticks (50.08 a second)
+LEVN:   DB      "AVG5S ",0FFh,0,"AVG10 ",0FFh,0,"AVG30 ",0FFh,0,"AVG60 ",0FFh,0
 PIECEQ: DB      "QRBN"                  ; as T_KINDS
 PIECEN: DB      "N  BRQ"                ; the engine's types 2 to 7
-LEV:    DB      0
+LEV:    DB      1                       ; AVG10
 SIDES:  DB      1                       ; bit 0: the visitor has White; bit 1: Black
         MACRO   AT X, Y
         DB      31,X,Y
@@ -1542,7 +1916,7 @@ T_LOAD: DB      12
         AT      14,14
         DB      "loading"
         AT      11,16
-        DB      "alpha 2, 30 Dec 2026"
+        DB      "alpha 3, 30 Dec 2026"
         AT      14,17
         DB      0FFh
 ; The texts, English and German, each with its place; both blocks are built alike, byte for byte (PHRASE)
@@ -1557,7 +1931,7 @@ T_PAGE:
         AT      27,2
         DB      15,2,"CPC, Xaver V"
         AT      27,3
-        DB      "alpha 2,"
+        DB      "alpha 3,"
         AT      27,4
         DB      "30 Dec 2026"
         DB      15,1
@@ -1602,9 +1976,21 @@ T_YOURS:
         AT      27,20
         DB      "Your move   "
         DB      0FFh
+T_WHITE:
+        AT      27,20
+        DB      "White moves "
+        DB      0FFh
+T_BLACK:
+        AT      27,20
+        DB      "Black moves "
+        DB      0FFh
 T_THINK:
         AT      27,20
         DB      "Thinking    "
+        DB      0FFh
+T_WRONG:
+        AT      27,20
+        DB      "Wrong square"
         DB      0FFh
 T_NO:
         AT      27,20
@@ -1677,7 +2063,7 @@ G_PAGE:
         AT      27,2
         DB      15,2,"CPC, Xaver V"
         AT      27,3
-        DB      "alpha 2,"
+        DB      "alpha 3,"
         AT      27,4
         DB      "30 Dec 2026"
         DB      15,1
@@ -1722,9 +2108,21 @@ G_YOURS:
         AT      27,20
         DB      "Ihr Zug     "
         DB      0FFh
+G_WHITE:
+        AT      27,20
+        DB      "Zug: Wei",252,"   "
+        DB      0FFh
+G_BLACK:
+        AT      27,20
+        DB      "Zug: Schwarz"
+        DB      0FFh
 G_THINK:
         AT      27,20
         DB      "Rechnet     "
+        DB      0FFh
+G_WRONG:
+        AT      27,20
+        DB      "Feld falsch "
         DB      0FFh
 G_NO:
         AT      27,20
@@ -1822,7 +2220,11 @@ RES     EQU     ENAME + 2
 TABLE   EQU     RES + 38                ; the matrices of the characters 252 to 255
 FIGURES EQU     TABLE + 32              ; the ten figures, 16 bytes each
 DIGITS  EQU     FIGURES + 160           ; the clock: seconds, tens, minutes, tens, hours
-LEFTOF  EQU     DIGITS + 6              ; interrupts till the next second
+BANK    EQU     DIGITS + 6              ; the accounts of the average (BUDGET)
+SLACK   EQU     BANK + 2
+AVT     EQU     SLACK + 2
+STATE   EQU     AVT + 2                 ; the last values; 1 behind it: the move is shortened
+LEFTOF  EQU     STATE + 2              ; interrupts till the next second
 MARKED  EQU     LEFTOF + 2              ; the firmware's clock when CLOCK last had it
 BUF     EQU     MARKED + 2
 BUF2    EQU     BUF + 102
@@ -1830,7 +2232,7 @@ SHOWN   EQU     BUF2 + 102
 TICKSP  EQU     SHOWN + 64 + 256        ; the interrupt's stack: the firmware asks for 256 bytes (manual, section 8)
 MOVES   EQU     TICKSP
 VAREND  EQU     MOVES + 3 * MAXNP
-        ASSERT  MOVES <= BUFFER && VAREND <= 0A600h ; (the list of moves may lie over the buffer: no file is open during a game)
+        ASSERT  (FROMROM || MOVES <= BUFFER) && VAREND <= 0A600h ; (the list of moves may lie over the buffer: no file is open during a game; ROMs need no buffer)
         DISPLAY "program 8100h-",/H,PROGEND,", its cells to ",/H,VAREND
         IF FROMROM
         SAVEBIN "../build/PROGRAM.BIN",8100h,PROGEND - 8100h

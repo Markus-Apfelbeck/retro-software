@@ -4,7 +4,7 @@
         DEVICE  NOSLOT64K
 STARTPR EQU     0BD16h                  ; MC START PROGRAM: C = the ROMs' state, HL = the start; does not come back
         ORG     0C000h
-        DB      1,1,0,2                 ; a background ROM, mark 1, version 0, modification 2
+        DB      1,1,0,3                 ; a background ROM, mark 1, version 0, modification 3
         DW      NAMES
         JP      POWERUP
         JP      CHESS

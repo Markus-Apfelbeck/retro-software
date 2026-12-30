@@ -1,5 +1,5 @@
 CalcSim Chess CPC 2026.1
-alpha 2, 30 Dec 2026
+alpha 3, 30 Dec 2026
 Für den CPC 6128. Braucht 128 KB.
 
 START  Diskette in Laufwerk A, dann
@@ -12,9 +12,12 @@ TASTEN Pfeile oder Joystick 1: Feld
        oder Feuer: Feld nehmen.
        Oder tippen: E2E4
        N neues Spiel T Zug zurück
-       S wer spielt Weiß und Schwarz
-       L längste Zeit für einen Zug
+       S Ihre Seite: Weiß, Schwarz,
+         beide, keine (spielt allein)
+       L Stufe: Sekunden im Schnitt
        Q beenden
+       Bauer am Ziel: D T L S, Feuer
+       oder ENTER: Dame; ESC: kein Zug
 
 BITTE MELDEN
 1 Welcher Rechner? Farbe oder Grün?

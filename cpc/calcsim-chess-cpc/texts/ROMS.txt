@@ -1,8 +1,8 @@
-CalcSim Chess CPC 2026.1 alpha 2 as expansion ROMs
+CalcSim Chess CPC 2026.1 alpha 3 as expansion ROMs
 
 ENGLISH
 Four images of 16 KB for a board that holds upper ROMs in a CPC 6128 (128 KB needed).
-- calcsim-chess-cpc-2026.1-alpha.2-1.rom brings the command. Give it a number the firmware looks at when it starts: 1 to 15, but not 7, where the disk system is.
+- calcsim-chess-cpc-2026.1-alpha.3-1.rom brings the command. Give it a number the firmware looks at when it starts: 1 to 15, but not 7, where the disk system is.
 - The files -2.rom, -3.rom and -4.rom may have any free number from 1 to 251, in any order.
 - Start the machine anew, then type  |CHESS  (the bar is SHIFT and @ on an English keyboard).
 - |CHESS clears the program in memory, as RUN" does. Q, then Q, leaves the chess program.
@@ -11,7 +11,7 @@ It has not run on a real CPC or on any ROM board yet. Reports are welcome: which
 
 DEUTSCH
 Vier Dateien zu 16 KB für eine Karte mit oberen ROMs in einem CPC 6128 (braucht 128 KB).
-- calcsim-chess-cpc-2026.1-alpha.2-1.rom bringt den Befehl. Sie braucht eine Nummer, die der Rechner beim Start ansieht: 1 bis 15, aber nicht 7, dort ist das Disketten-ROM.
+- calcsim-chess-cpc-2026.1-alpha.3-1.rom bringt den Befehl. Sie braucht eine Nummer, die der Rechner beim Start ansieht: 1 bis 15, aber nicht 7, dort ist das Disketten-ROM.
 - Die Dateien -2.rom, -3.rom und -4.rom dürfen jede freie Nummer von 1 bis 251 haben, in beliebiger Reihenfolge.
 - Den Rechner neu starten, dann  |CHESS  tippen.
 - |CHESS löscht das Programm im Speicher, wie RUN". Q und noch einmal Q beendet das Schachprogramm.
