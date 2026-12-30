@@ -946,6 +946,10 @@ ASK:    xor     a
         ld      (HALF),a
         call    CURSOR
 .key:   call    KEY
+        cp      0FCh                    ; ESC, DEL: what is taken is let go
+        jp      z,.free
+        cp      7Fh
+        jp      z,.free
         cp      0F0h
         jr      c,.typed
         cp      0F4h
@@ -983,10 +987,6 @@ ASK:    xor     a
         jr      z,.take
         cp      0E0h                    ; COPY
         jr      z,.take
-        cp      0FCh                    ; ESC, DEL: what is taken is let go
-        jr      z,.free
-        cp      7Fh
-        jr      z,.free
         call    ORDER
         jp      z,.order
         ld      c,a
