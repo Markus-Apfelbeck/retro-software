@@ -34,6 +34,7 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [CSTERM](msx/csterm/README.md) | MSX turbo R | a Shift-JIS terminal: ANSI-BBS, VT100, XMODEM and ZMODEM over the RS-232C cartridge | Z80 assembly (the project's assembler, Rust) | MIT | `sh msx/csterm/build.sh` |
 | [CalcSim Chess MSX 2026.10](msx/calcsim-chess-msx/README.md) | MSX2, MSX turbo R | a chess program whose one engine runs on the Z80 and the R800 (Xaver V NNUE 32, with a small neural network, from 128 KB on; Xaver IV without a network with 64 KB), derived from MicroChess | Z80 / R800 assembly (sjasmplus) | MIT (MicroChess notice) | `sh msx/calcsim-chess-msx/build.sh` |
 | [CalcSim Chess ZX Spectrum 2026.5 and 2027 RC3 (48K), 2026.6 and 2027 RC1 (128K)](zx/calcsim-chess-zx/README.md) | [Sinclair ZX Spectrum 48K, 128K](zx/README.md) | a chess program with the engine of CalcSim Chess MSX (Xaver IV; in 2027 RC3, a release candidate, Xaver V NNUE 16; on the 128K Xaver V NN32 and, in 2027 RC1, a release candidate, Xaver V NNUE 32, each with a small neural network) and the keys of Quirkafleeg 48K; a tape for each machine | Z80 assembly (sjasmplus) | MIT (MicroChess notice) | `sh zx/calcsim-chess-zx/build.sh` |
+| [CalcSim Chess CPC 2026.1 alpha 1](cpc/calcsim-chess-cpc/README.md) | [Amstrad and Schneider CPC 6128](cpc/README.md) | a first test version of a chess program with the engine of CalcSim Chess MSX (Xaver V NN32, with a small neural network); arrows or joystick, German and English, a disk (checked in emulation only) | Z80 assembly (sjasmplus) | MIT (MicroChess notice) | `sh cpc/calcsim-chess-cpc/build.sh` |
 | [CalcSim Chess T100 2026.3](t100/calcsim-chess-t100/README.md) | [Toshiba T100, Pasopia PA7010](t100/README.md) | a chess program with the engine Xaver III.2 (no neural network), a board in eight colours, games on its own disk; one disk for both machines | Z80 assembly (sjasmplus) | MIT (MicroChess notice) | `sh t100/calcsim-chess-t100/build.sh` |
 | [turbo R English translation](msx/turbor-english-translation/README.md) | MSX turbo R (FS-A1ST, FS-A1GT) | the project's English translation of the system ROMs, as a byte patch; in progress | patch | MIT | `sh msx/turbor-english-translation/build.sh` (needs the user's ROMs) |
 | [Messiah: a Christmas suite](c64/messiah/README.md) | [Commodore 64](c64/README.md) | Handel's *Messiah* on one SID, with light; a 1541 disk | 6510 assembly (ACME), Python | MIT; score data CC BY-SA 4.0 (`NOTICE`) | `sh c64/messiah/build.sh` |
@@ -59,8 +60,8 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [HP41CV.app](next/hp41cv/README.md) | NeXT, OPENSTEP 4.2 | an HP-41CV with printer, card reader and modules, its processor modelled in portable C89 | Objective-C, C89 (m68k) | MIT; the prebuilt bundle's ROM images © Hewlett-Packard | in OPENSTEP (`make`); on a host `sh next/hp41cv/check.sh` |
 
 Shared parts: [`leo/`](leo/README.md), LEO, the 6502 chess engine of the C64, C128, VC 20, PET and NES programs (one
-source with a build option per machine), [`xaver/`](xaver/README.md), Xaver, the Z80 chess engine of the MSX and ZX
-Spectrum programs (one source with a build option per machine), [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
+source with a build option per machine), [`xaver/`](xaver/README.md), Xaver, the Z80 chess engine of the MSX, ZX
+Spectrum and CPC programs (one source with a build option per machine), [`willi/`](willi/README.md), Willi, the chess engine of the 68k machines (C89 with hand-scheduled
 68000 and 68020-040 assembly; one source tree for the programs on the NeXT, the DIAB DS90, the Amiga 500, the
 X68000 and the Falcon), [`karl/`](karl/README.md), Karl, the 32-bit x86 chess engine for Windows NT 4.0 and the source of its chess program (C89
 with assembly for the Pentium Pro), [`simon/`](simon/README.md), Simon, a chess engine in C for embedded
@@ -80,7 +81,7 @@ and the networks in `networks/` are CC BY 4.0, with credits in [`networks/CREDIT
 ```
 README.md, LICENSE, build.sh        this overview, the MIT licence, the build of everything
 <machine>/                          one folder per machine: altair, poly88, t100, ibm5100, micral-n,
-                                    datapoint2200, msx, zx, c64, c128, vc20, pet, nes, pc1500, mz2500, coco3,
+                                    datapoint2200, msx, zx, cpc, c64, c128, vc20, pet, nes, pc1500, mz2500, coco3,
                                     amiga, falcon, next
   README.md                         the machine, its programs, how to run and build them
   build.sh                          builds every program of the machine and checks every image
@@ -94,7 +95,7 @@ README.md, LICENSE, build.sh        this overview, the MIT licence, the build of
     build.sh (or build.ts)          the build entry point; it compares its products with the published images
     roms/                           only if the program needs a ROM: the manifest and the placeholders
 leo/                                LEO, the 6502 chess engine: one tree for every 6502 machine's chess program
-xaver/                              Xaver, the Z80 chess engine: one tree for the MSX and ZX Spectrum programs
+xaver/                              Xaver, the Z80 chess engine: one tree for the MSX, ZX Spectrum and CPC programs
 willi/                              Willi, the 68k chess engine: one tree for every 68k machine's chess program
 franz/                              Franz, the MC6809 and HD6309 chess engine, and the source of the Tandy Color Computer 3's chess program
 karl/                               Karl, the 32-bit x86 chess engine, and CalcSim Chess for Windows NT 4.0

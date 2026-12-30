@@ -286,6 +286,10 @@
         IFNDEF MACH
         DEFINE MACH 0
         ENDIF
+; CPC: 1 with MACH 2: the Amstrad CPC 6128. The 128K's engine with other addresses (CB, RB, WIN) and another port for the banks (macros.asm SEGOUT)
+        IFNDEF CPC
+        DEFINE CPC 0
+        ENDIF
 ; FRING: the game's keys in a ring of 128 positions, 512 bytes instead of 2,048 (ZGK, vars.asm). Both readers look back no
 ; further than the last capture or pawn move, and a game is drawn 100 half-moves after it. 0: as released.
         IFNDEF FRING
@@ -1482,9 +1486,15 @@ WIN     EQU     0000h                   ; no window: TTOFF; the table's symbols 
         ENDIF
         ELSE
         IF MACH = 2
+        IF CPC
+CB      EQU     0000h                   ; the Amstrad CPC 6128: MACH 2 moved down by 8000h, because the 6128 shows its second 64 KB
+RB      EQU     4000h                   ; at 4000h-7FFFh alone (RAM configurations C4h-C7h). 8000h-FFFFh is never paged: the program,
+WIN     EQU     4000h                   ; the screen, the cells and the small stack of vars.asm (ZX2BLK, TSTK)
+        ELSE
 CB      EQU     8000h                   ; MACH 2, the ZX Spectrum 128K: MACH 1's map (bank 2 at 8000h, bank 0 at
 RB      EQU     0C000h                  ; C000h) and the table in RAM banks switched in at C000h (WIN) only inside
 WIN     EQU     0C000h                  ; the table's routines (tt.asm, api.asm PVWALK; ZXBANK below)
+        ENDIF
         ELSE
         IF MACH = 3
 CB      EQU     0000h                   ; MACH 3, the Toshiba T100 and Pasopia: MACH 0's addresses, nothing paged
@@ -1504,6 +1514,7 @@ WIN     EQU     8000h
         IFNDEF FONCE
         DEFINE FONCE 0                  ; (128K) what runs once, before the tables are built, lies in gaps of the file's table pages (macros.asm RUNONCE)
         ENDIF
+        ASSERT !CPC || (MACH = 2 && FNET = 2 && NZONES = 1 && FSTK && !FFSTK && NCACH)
         INCLUDE "vars.asm"
         INCLUDE "macros.asm"
         INCLUDE "ncache.asm"

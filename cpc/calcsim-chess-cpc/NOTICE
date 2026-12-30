@@ -1,0 +1,27 @@
+CalcSim Chess CPC 2026.1 alpha 1: notice on its parts and their terms
+
+1. The program and the engine
+
+   The program (src/, tools/, tests/, build.sh) is the project's own work,
+   MIT (LICENSE). The engine is the Xaver engine of CalcSim Chess MSX
+   (../../xaver/engine, MIT), derived from MicroChess, Copyright 1976 Peter
+   Jennings, benlo.com. The pieces are those of CalcSim Chess ZX Spectrum,
+   drawn for the project (../../zx/calcsim-chess-zx/tools/pieces.py).
+   README.md, CHANGELOG.md and the texts in texts/ are CC BY 4.0.
+
+2. The network
+
+   ../../xaver/engine/data/zx128-net32.zn is the project's own work. In
+   xaver/ and on the disk it is MIT; the same network in the collection
+   ../../networks is CC BY 4.0. It was taught with the values of Stockfish 19
+   (GPL-3.0) and Rebel 17, both run as separate programs. It was taught also
+   on positions and results of ranking games, among them games against
+   Quirkafleeg. No code, tape or network of these programs was used.
+
+3. The machine
+
+   Keys, text, colours and files go through the firmware's entries as
+   published in SOFT968, The Amstrad 6128 Firmware Manual (Bruce Godden and
+   Paul Overell, Locomotive Software, 1986). No ROM was disassembled for this
+   program, and none is here or on the disk. Amstrad and Schneider are names
+   of their owners.

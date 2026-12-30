@@ -1,0 +1,4 @@
+CalcSim Chess CPC 2026.1 alpha 1 (30 Dec 2026): a chess program for the Amstrad and Schneider CPC 6128 in Z80 assembly, on one disk; the engine Xaver V NN32 of CalcSim Chess ZX Spectrum 128K 2026.6, built for the CPC from the same source (xaver/engine, MACH 2 with CPC 1).
+new (MIT, MicroChess derivation through the engine): src/, tools/, tests/, build.sh; texts CC BY 4.0: README.md, CHANGELOG.md, texts/ (December 2026).
+taken: the pieces of CalcSim Chess ZX Spectrum (zx/calcsim-chess-zx/tools/pieces.py, the project's own).
+not here: no ROM; firmware and AMSDOS are the machine's own, used at run time.

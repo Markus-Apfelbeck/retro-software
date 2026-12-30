@@ -1,0 +1,12 @@
+[package]
+name = "searches"
+description = "The CPC's and the ZX Spectrum 128K's builds of Xaver V on a bare Z80: the same searches must give the same answers"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+processors = { path = "../../../../tools/processors" }
+
+[workspace]
