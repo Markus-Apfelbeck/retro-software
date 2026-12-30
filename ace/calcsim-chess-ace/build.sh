@@ -11,7 +11,7 @@
 #   sh ace/calcsim-chess-ace/build.sh            (from anywhere)
 set -u
 here=$(cd "$(dirname "$0")" && pwd); cd "$here" || exit 2
-X=$here/../../xaver; tape=calcsim-chess-ace-2027-alpha.2.tap
+X=$here/../../xaver; tape=calcsim-chess-ace-2027-alpha.3.tap
 command -v sjasmplus > /dev/null || { echo "sjasmplus 1.21.0 is not in the path"; exit 1; }
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || { echo "Python 3.10 or newer is needed"; exit 1; }
 mkdir -p build src/gen; rm -f "build/$tape"
@@ -30,7 +30,7 @@ s = {k: int(v, 16) for k, v in re.findall(r'^(\w+): EQU 0x([0-9A-F]+)', open(sys
 assert s['KT'] == 0x5800 and s['GAME'] == 0x5020
 open(sys.argv[2], 'w').write('; made by build.sh from the engine\'s symbols (do not edit)\n' + ''.join(f'{n:8} EQU 0{s[n]:04X}h\n' for n in ('API_TAB', 'EPCN', 'TIMER', 'HIDA', 'HIDB')))
 PY
-printf '; made by build.sh (do not edit)\n        DEFINE VERSION "%s"\n' "2027 ALPHA 2" > src/gen/version.inc
+printf '; made by build.sh (do not edit)\n        DEFINE VERSION "%s"\n' "2027 ALPHA 3" > src/gen/version.inc
 python3 -B tools/tiles.py src/gen/tiles.inc src/gen/letters.inc || exit 1
 log=$(cd src && sjasmplus --nologo --sym=../build/ace.sym --lst=../build/ace.lst main.asm 2>&1)
 clean "$log" || { echo "$log" | tail -5; echo "BUILD FAILED: src/main.asm"; exit 1; }

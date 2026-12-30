@@ -1,4 +1,4 @@
-CalcSim Chess Jupiter Ace 2027 alpha 2 (30 Dec 2026): a chess program for the Jupiter Ace with 48K in Z80 assembly, on tape; the engine Xaver V NNUE 16 of CalcSim Chess ZX Spectrum 48K 2027 RC3, built for the Ace from the same source (xaver/engine, MACH 1 with KTRAM).
+CalcSim Chess Jupiter Ace 2027 alpha 3 (30 Dec 2026): a chess program for the Jupiter Ace with 48K in Z80 assembly, on tape; the engine Xaver V NNUE 16 of CalcSim Chess ZX Spectrum 48K 2027 RC3, built for the Ace from the same source (xaver/engine, MACH 1 with KTRAM).
 new (MIT, MicroChess derivation through the engine): src/main.asm, src/screen.asm, src/text.asm, src/text2.asm, src/word.fs, tools/, build.sh; texts CC BY 4.0: README.md, CHANGELOG.md (December 2026).
 taken: src/game.asm and src/fen.asm from CalcSim Chess ZX Spectrum (zx/calcsim-chess-zx/src), changed for the Ace; its men and letters (zx/calcsim-chess-zx/tools/pieces.py, font.py). The project's own.
 made by the machine: src/word.tap, the words of src/word.fs as an emulated Ace compiled and saved them.
