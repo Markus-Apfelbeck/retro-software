@@ -54,6 +54,7 @@ public exhibits at exhibit.nullo.de; each program's *Run it* section has the lin
 | [BUSTIME 1](falcon/bustime/README.md) | [Atari Falcon030](falcon/README.md) with TOS 4 | measures how much time video and sound take from the processor; reports from real machines are wanted (checked in emulation only) | C, 68030 assembly | MIT | `sh falcon/build.sh` |
 | [CalcSim Chess Windows NT 2026.1](karl/README.md) | PC with a Pentium Pro, Windows NT 4.0 | a chess program with a window of its own, played by mouse or keys, engine Karl I NN16, a small neural network trained on the engine's own games; a floppy (checked in emulation only) | C89, Pentium Pro assembly | MIT; parts of the compiler's runtime (`NOTICE`) | `sh karl/build.sh` |
 | [CalcSim Chess NeXT 2026.3](next/calcsim-chess-next/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | a chess program with a flat board and one in perspective, two clocks and the move list, engine Willi III.3 (tested in emulation only) | Objective-C, C89, 68040 assembly | MIT | in OPENSTEP (`make`); on a host `sh next/calcsim-chess-next/check.sh` |
+| [Drivers for ReactOS: OpenGL on the Matrox Millennium, sound on the CS4232](reactos/README.md) | PC with ReactOS 0.4.16 | an OpenGL driver whose plain triangles the card draws, and wave playback; a CD image (checked in emulation only) | C, Mesa 2.6 | GPL-2.0-or-later; Mesa: GNU Library GPL (`NOTICE`) | `sh reactos/build.sh` |
 | [Messiah.app](next/messiah/README.md) | [NeXT, OPENSTEP 4.2](next/README.md) | *Messiah* on the DSP56001 with light on the NeXTdimension; work in progress | Objective-C, DSP56001 assembly | MIT; score data CC BY-SA 4.0 (`NOTICE`) | in OPENSTEP; on a host `sh next/messiah/gen.sh` |
 | [HP41CV.app](next/hp41cv/README.md) | NeXT, OPENSTEP 4.2 | an HP-41CV with printer, card reader and modules, its processor modelled in portable C89 | Objective-C, C89 (m68k) | MIT; the prebuilt bundle's ROM images © Hewlett-Packard | in OPENSTEP (`make`); on a host `sh next/hp41cv/check.sh` |
 
@@ -212,5 +213,6 @@ The rules for code are unchanged.
 
 Code is MIT (see `LICENSE`). Documentation, write-ups and the neural networks in `networks/` are CC BY 4.0. Recorded test vectors and traces are CC0.
 Historic third-party code keeps its owner's copyright, as its folder's `NOTICE` says, and so do the HP-41CV ROM
-images in `next/images/HP41CV-1.0.2.tar`. Each program's README and `NOTICE` name anything it carries under
+images in `next/images/HP41CV-1.0.2.tar`. The folder `reactos/` has its own
+licence, the GNU General Public License, version 2 or later. Each program's README and `NOTICE` name anything it carries under
 another licence.
