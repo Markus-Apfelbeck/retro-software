@@ -43,6 +43,7 @@
 ;             order and VTINIT; later calls only clear the table and history.
 ;------------------------------------------------------------------------------
         FINIBEG 2
+        RUNONCE ENGINE
 INITT:
         IF FTT2                         ; INIT1 lies in the pages of the second table: it runs before they are cleared
         ld      a,(I1DONE)
@@ -69,6 +70,7 @@ INITT:
         ret
 I1DONE: DB      0                       ; 1 after INIT1 (0 in the file)
         FINIEND 2
+        RUNSEND 0B780h
 
         IF FHIST
 ;------------------------------------------------------------------------------

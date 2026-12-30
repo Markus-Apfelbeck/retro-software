@@ -10,7 +10,11 @@
 OVN1S:
         IF FNET = 2
         MODULE  NX
+        IF FROW
+        NXWHERF
+        ELSE
         NXWHERE
+        ENDIF
         ENDMODULE
         ELSE
         DB      0

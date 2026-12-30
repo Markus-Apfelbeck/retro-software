@@ -23,6 +23,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
 LEV48=${LEV48:-}                                # the AVG levels' factor (game.asm LEVQ), set by the clock's gate
 rel=2026.6                                      # the 128K tape: Xaver V, the engine with the network
+rel128z=2027-rc1                                # the 128K tape on Xaver V with a network of 32 mirrored sums in two king zones
 rel48=2026.5                                    # the 48K tape: the same options and the cure of calcsim #5127
 ver48n="2027 RC3"                               # the name on the title page
 rel48n=2027-rc3                                 # the 48K tape on Xaver V, the engine with a network of 16 mirrored sums
@@ -77,8 +78,8 @@ echo "$log" | grep -E "rror|arning|program|spare"
 if ! echo "$log" | grep -q "^Errors: 0,"; then rm -f build/CHESSZXN.BIN; echo "BUILD FAILED: src/main.asm (48K, network)"; exit 1; fi
 start=$(python3 tools/lay48n.py "$E/zx48n" build) || exit 1
 python3 tools/mktap.py --start "$start" --uilimit 0xC000 "build/$tapn" build/low48n.bin 0x6200 build/high48n.bin 0xC700 || exit 1
-# tape128 RELEASE ENGINE OPTIONS BANKS: a 128K tape on one of the engine's 128K builds, the network's banks as mktap.py takes them. The network and the
-# value cache's code (bank 7) are the tape's last blocks; the program loads them itself (main.asm NETLD)
+# tape128 RELEASE ENGINE OPTIONS BANKS [NAME]: a 128K tape on one of the engine's 128K builds, the network's banks as mktap.py takes them; NAME, or else
+# RELEASE, stands on the title page. The network and the value cache's code (bank 7) are the tape's last blocks; the program loads them itself (main.asm NETLD)
 tape128() {
 python3 - "$E/$2.sym" src/gen/engine128.inc <<'PY' || exit 1
 import re, sys
@@ -90,16 +91,19 @@ for k, n in (('API_TAB', 'API_TAB'), ('ZXIM2', 'ZXIM2'), ('ZXIM2J', 'ZXIM2J'), (
 open(sys.argv[2], 'w').write('\n'.join(out) + '\n')
 PY
 tap128=calcsim-chess-zx128-$1.tap
-version "$1"
-b7=$(wc -c < "$E/$2.b7")
-log=$(cd src && sjasmplus --nologo -DMODEL128=1 $3 -DB7LEN=$b7 --sym=../build/ui128.sym --lst=../build/ui128.lst main.asm 2>&1)
+version "${5:-$1}"
+b7=$(wc -c < "$E/$2.b7") vb=7 more= o=
+if [ -f "$E/$2.b7k" ]; then vb=4 more=",4:$E/$2.b7k,4:build/CHESSZX128F.BIN" o="-DB7KLEN=$(wc -c < "$E/$2.b7k")"; fi      # the kept values in bank 4, behind them the kept sums
+log=$(cd src && sjasmplus --nologo -DMODEL128=1 $3 -DB7LEN=$b7 $o --sym=../build/ui128.sym --lst=../build/ui128.lst main.asm 2>&1)
 echo "$log" | grep -E "rror|arning|program|cold"
 if ! echo "$log" | grep -q "^Errors: 0,"; then rm -f build/CHESSZX128.BIN build/CHESSZX128C.BIN; echo "BUILD FAILED: src/main.asm (128K)"; exit 1; fi
 cp build/ui128.sym "build/ui128-$1.sym"        # each tape its own list of addresses
 cold=$(awk '$1 == "COLDORG:" {print $3}' build/ui128.sym)
-python3 tools/mktap.py --name "CalcSim128" --uilimit 0x7AF0 --banks "$4,7:$E/$2.b7" "build/$tap128" \
+python3 tools/mktap.py --name "CalcSim128" --uilimit 0x7AF0 --banks "$4,$vb:$E/$2.b7$more" "build/$tap128" \
     build/CHESSZX128.BIN 0x6000 "$E/$2.bin" 0x8100 build/CHESSZX128C.BIN "$cold" || exit 1
 }
+# the 128K tape 2027 RC1: FAST (src/fast.asm, a block of its own for the record's bank, the last one), the cure of the average's cap
+tape128 "$rel128z" zx128z "-DNET3=1 -DSTCLK=1 -DGCLK=1 -DCAPK=21 -DSLK0=50 -DKEYONE=1 -DFAST=1" "1:$E/zx128z.net:0:0x4000,6:$E/zx128z.net:0x4000:0x4000,3:$E/zx128z.net:0x8000:0x4000" "2027 RC1"
 tape128 "$rel" zx128n "" "1:$E/zx128n.net:0:0x4000,3:$E/zx128n.net:0x4000:0x4000"
 # the Interface 2 cartridge (src/cart.asm): the 48K tape's program, engine and cold text as one image 6900h-BFFFh,
 # compressed with ZX0 (third_party/zx0, built here with the C compiler), the boot code and decoder, the font
@@ -126,7 +130,7 @@ mv build/CART.ROM "build/$rom"
 echo "build/$rom: $(wc -c < "build/$rom") bytes"
 sums=../images/SHA256SUMS
 [ -f "$sums" ] || exit 0
-for t in "$tap" "$tapn" "$tap128" "$rom"; do
+for t in "$tap" "$tapn" "calcsim-chess-zx128-$rel128z.tap" "$tap128" "$rom"; do
     grep -q " $t\$" "$sums" || continue
     want=$(grep " $t\$" "$sums" | cut -d' ' -f1)
     got=$(python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "build/$t")

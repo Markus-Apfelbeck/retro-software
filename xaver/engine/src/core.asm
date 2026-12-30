@@ -316,6 +316,15 @@
         IFNDEF NCACH
         DEFINE NCACH 0                  ; 1: the network's values kept by position in RAM bank NVBANK (ncache.asm; MACH 2)
         ENDIF
+        IFNDEF FNCPR
+        DEFINE FNCPR 0                  ; 1: a promotion's value key by its three terms, not from the board (ncache.asm NCODD)
+        ENDIF
+        IFNDEF FFSK
+        DEFINE FFSK 0                   ; 1: a futile quiet move ends the list when only such moves are left (FUTSK)
+        ENDIF
+        IFNDEF FROW
+        DEFINE FROW 0                   ; 1: the rows of the last ply are found without IX (xnetzz.asm NXWHERF)
+        ENDIF
         IFNDEF FNCPL
         DEFINE FNCPL 0                  ; 1: a value's key that must be made from the board goes by the 32 men's slots, not by its squares
         ENDIF
@@ -865,6 +874,9 @@ PEQH    EQU 2
         IFNDEF FPKM
         DEFINE FPKM 0
         ENDIF
+        IFNDEF FUNR
+        DEFINE FUNR 0                   ; 1: the 128K's network keeps and takes its sums in loops of half as many turns
+        ENDIF
         IF FJMP
         DEFINE JNEAR jr
         DEFINE JOFT jp
@@ -1364,6 +1376,10 @@ NDMASK  EQU 3Fh
         IFNDEF FQCK
         DEFINE FQCK 0
         ENDIF
+        IF FQCK && MACH = 2             ; the 128K lost by it: -3.5 Elo [-6.5, -.4], 16,000 pairs of the C model at equal time (29 Dec 2026)
+        DISPLAY "FQCK stays off on the ZX Spectrum 128K"
+        ASSERT  0
+        ENDIF
         IF FQCK && !FPMK && !(FFUT && FQCK = 2)
         DISPLAY "FQCK uses PMK's test for a check (FPMK), or FCHK (FFUT, value 2)"
         ASSERT  0
@@ -1485,6 +1501,9 @@ WIN     EQU     8000h
         DISPLAY "FNULL needs FPC (FMU), FLMR (CHILD's reduction) and FTT"
         ASSERT  0
         ENDIF
+        IFNDEF FONCE
+        DEFINE FONCE 0                  ; (128K) what runs once, before the tables are built, lies in gaps of the file's table pages (macros.asm RUNONCE)
+        ENDIF
         INCLUDE "vars.asm"
         INCLUDE "macros.asm"
         INCLUDE "ncache.asm"
@@ -1576,6 +1595,43 @@ API_TAB:
         ENDIF
         IF FLATE
         LATEB                           ; (ask.asm)
+        ENDIF
+        IF FNCPR
+        NCKEYP                          ; (ncache.asm)
+        ENDIF
+        IF FROW
+        MODULE  NX
+        NXWODD                          ; (xnetzz.asm)
+        ENDMODULE
+        ENDIF
+        IF FFSK
+; FUTSK: the move at MVCUR is futile. That test asks the node and not the move: ALPHA, DEPTH, INCHK bit 0 and LEGAL stand until a move is made, so
+; every entry behind it with no flag in 87h and an order score below 40h is futile too. When no other is left, the list ends here; else the
+; picking goes on as before, one move at a time. The tree is the same.
+FUTSK:  ld      hl,(MVCUR)
+        ld      de,(MVHI)
+        inc     l
+        inc     l
+        inc     l                       ; the entry's score byte
+.n:     inc     hl                      ; the next entry
+        ld      a,l
+        cp      e
+        jr      nz,.t
+        ld      a,h
+        cp      d
+        jr      z,.all
+.t:     inc     l
+        inc     l
+        ld      a,(hl)
+        and     87h
+        jp      nz,SRNEXT
+        inc     l
+        ld      a,(hl)
+        cp      40h
+        jr      c,.n
+        jp      SRNEXT
+.all:   ld      (MVCUR),hl
+        jp      SREND
         ENDIF
 CODEEND:
         DISPLAY "code end ", /H, CODEEND, " (limit ZB2 3000h)"

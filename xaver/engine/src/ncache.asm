@@ -27,7 +27,11 @@ NCKEY:  dec     l
         inc     l
         ld      a,(hl)
         and     0C7h
+        IF FNCPR
+        jp      nz,NCODD                ; no plain move
+        ELSE
         jr      nz,NCBRD                ; no plain move
+        ENDIF
         inc     l
         ld      e,(hl)                  ; E = the mover
         ld      a,l
@@ -51,7 +55,7 @@ NCKEY:  dec     l
         or      80h
         ld      l,a
         call    NCMOV
-        pop     hl
+NCBACK: pop     hl
         IF FNCPL
         ld      bc,-(7 + 10h - RFROM)
         add     hl,bc
@@ -184,6 +188,33 @@ NCMOV:
 .b = .b + 1
         ENDR
         ret
+        ENDM
+
+        MACRO   NCKEYP
+; NCODD: NCKEY met a move that is not plain. A promotion changes three terms: the pawn's on its square, the new piece's on the next and the
+; taken man's. In: A = the flag's bits in 0C7h, C = from, B = to, HL = the flag in the record. Castling and en passant go by the board.
+NCODD:  ld      d,a
+        and     0C0h
+        jp      nz,NCBRD
+        inc     l
+        ld      e,(hl)                  ; E = the pawn
+        ld      a,l
+        sub     RFROM + 3 - 7
+        ld      l,a
+        ld      a,(hl)                  ; the man taken
+        push    hl                      ; (NCBACK's)
+        or      a
+        ld      l,b
+        call    nz,NCTOG
+        ld      a,e
+        ld      l,c
+        call    NCTOG
+        ld      a,e
+        and     8
+        or      d                       ; the new piece: its kind is the flag's low bits
+        ld      l,b
+        call    NCTOG
+        jp      NCBACK
         ENDM
 
         MACRO   NC7PART at, name        ; (NCBANK) a part of the code that goes to bank 0

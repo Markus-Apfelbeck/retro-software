@@ -31,6 +31,8 @@
 #   zx128n   zx128n.bin  MACH 2, XV 5, FNET 2: Xaver V on the 128K, whose values are a network's (32 sums a side): CalcSim Chess ZX
 #                        Spectrum 2026.6's 128K tape; zx128n.net, the network for RAM banks 1 and 3; zx128n.b7, the code
 #                        of the value cache for bank 7 at C500h
+#   zx128z   zx128z.bin  MACH 2, XV 5, FNET 2, NZONES 2: Xaver V NNUE 32, the 128K tape 2027 RC1: 32 mirrored sums in two king zones; zx128z.net, for RAM banks 1, 3
+#                        and 6; zx128z.b7, as zx128n.b7
 #   zx48n    zx48n.bin   MACH 1, XV 5, FNET 2: Xaver V on the 48K, whose values are a network's (16 mirrored sums a side); zx48n.net, the block for
 #                        C700h-F8FFh: weights, code in place and what runs once; zx48n.low and .top, weights below and behind the program: the 48K tape 2027 RC3
 #   zx48ivs  zx48ivs.bin zx48ivc and the speed options, FUN0 1 (calcsim #5127: the 40th undo record off the code beside it):
@@ -72,6 +74,7 @@ sha() { python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'r
 profile() {
     f=$1; shift
     b=${f%.bin}
+    rm -f build/core.b7k "build/$b.b7k"                # only some engines write it: none may be taken over from another assembly
     log=$(cd src && sjasmplus --nologo --sym="../build/$b.sym" "$@" core.asm 2>&1)
     echo "$log" | grep -E "error|warning"
     if ! echo "$log" | grep -q "^Errors: 0,"; then
@@ -101,8 +104,9 @@ profile() {
     esac
     case "$*" in *-DNCACH=1*)                       # the network's banks and the value cache's code for bank 7
         mv build/core.b7 "build/$b.b7"
-        python3 -B tools/netbanks.py data/zx128-net32.zn "build/$b.net" || exit 1
-        for x in b7 net; do
+        case "$*" in *-DNZONES=2*) python3 -B tools/netzones.py $ZN --banks "build/$b.net" || exit 1;; *) python3 -B tools/netbanks.py data/zx128-net32.zn "build/$b.net" || exit 1;; esac
+        x=; [ ! -f build/core.b7k ] || { x=b7k; mv build/core.b7k "build/$b.b7k"; }   # the kept sums' code (FVKP), behind the cache's in its bank
+        for x in b7 net $x; do
             want=$(awk -v f="$b.$x" '$2 == f {print $1}' SIGNATURES); got=$(sha "build/$b.$x")
             [ "$want" = "$got" ] || { echo "engine signature MISMATCH: $b.$x $got (want ${want:-none})"; exit 1; }
             echo "engine signature OK: $b.$x $got"
@@ -138,6 +142,20 @@ SPEED="-DFEVK=1 -DFFLG=1 -DFZMV=1 -DFKPM=1 -DFEVL=1 -DFEV1=1 -DFMKV=1 -DFNDI=1 -
 # the network's engine on the ZX Spectrum 128K (netev.asm, xnetzx.asm, ncache.asm; data/zx128-net32.zn, 32 sums a side)
 NET="-DFNET=2 -DNSUM=32 -DNSCAL=41 -DFBKR=1 -DFASTC=1 -DNCACH=1"
 
+# the engine of the 128K tape 2027 RC1 on the ZX Spectrum 128K (netev.asm, xnetzz.asm, ncache.asm; 32 sums a side, mirrored views with two king zones, the men's worth
+# apart; ZN: the network, its scale, the worth of pawn, knight, bishop, rook and queen); later root moves are first only asked whether they beat the
+# best one (FPVS, FRSTP); a quiet move whose child ends at once is not made (FASK); the search's margins and reductions fitted in two sets, one for the
+# full middle game (FTUN, FPHAS); the mates beyond any material (FMFAR)
+# the 128K's clocks of 29 Dec 2026, the same tree on 17,161 clocks a node for 17,689: the small stack in fast memory, the kept values in bank 4, their keys by
+# the men's slots, cells and jumps as on the 48K, the sums of every view kept, the busier rows in fast banks
+# then 16,887: a futile quiet move ends the list, loops of the network twice a round, a promotion's key by its terms, the last ply's rows without IX; the start
+# code lies in gaps of the file (FONCE)
+FAST128="-DFFSTK=1 -DNVBANK=4 -DFNCPL=1 -DFCEL=1 -DFJMP=1 -DFCEL2=1 -DFVKP=1 -DFBNK=1 -DFONCE=1 -DFFSK=1 -DFUNR=1 -DFNCPR=1 -DFROW=1 -DFPLY1=1"
+ZN="data/zx128-net32t.zn 30 107,363,403,601,1042"
+mkdir -p build/net128
+python3 -B tools/netzones.py $ZN --inc build/net128/znpar.inc || exit 1
+NETZ="-DFNET=2 -DNSUM=32 -DNZONES=2 -I../build/net128 -DFBKR=1 -DFASTC=1 -DNCACH=1 -DFPVS=3 -DFRSTP=1 -DFASK=1 -DFNOD=1 -DFKBN=1 -DFSTL=1 -DFKPR=1 -DFLATE=1 -DFTUN=1 -DASPW=69 -DTEMPO=11 -DFPHAS=1 -DFMFAR=1"
+
 # the network's engine on the ZX Spectrum 48K (netev.asm, xnet48.asm; data/zx48-net16t.zn, 16 mirrored sums a side (core.asm N48Z), its scale and the men's worth), with one key table
 # and a ring of keys for the repetitions, which make the room (core.asm FKEY1, FRING), and half the table of positions (FTTS); the root as on the 128K; the end games of
 # FKBN, FSTL and FKPR (netev.asm)
@@ -162,6 +180,7 @@ profile zx128ive.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 --lst=.
 profile zx48ivs.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFRTF=1 -DFTTOB=1 $SPEED -DFUN0=1 --lst=../build/zx48ivs.lst
 profile zx128ivs.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFPMK=1 -DFRTB=1 -DFTTE=1 $SPEED -DFZKP=1 --lst=../build/zx128ivs.lst
 profile zx128n.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFTTE=1 $SPEED -DFTHM=1 -DFZKP=0 -DFUN0=1 $NET --lst=../build/zx128n.lst
+profile zx128z.bin -DMACH=2 -DXV=5 -DFAVD=0 -DFTTE=1 $SPEED -DFTHM=1 -DFZKP=0 -DFUN0=1 $NETZ $FAST128 -DFQCK=0 -DANPAD=6 --lst=../build/zx128z.lst
 profile zx48n.bin -DMACH=1 -DZXTT=1 -DXV=5 -DFAVD=0 -DFTTOB=1 $SPEED -DFUN0=1 $NET48 -I../build/net48 --lst=../build/zx48n.lst
 profile xaver31.bin -DXV=4
 profile t100r2.bin -DMACH=3 -DXV=4 -DFTTOB=1

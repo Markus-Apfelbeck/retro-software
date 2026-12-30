@@ -315,7 +315,7 @@ START:  di
         ld      a,(hl)
         cp      55h
         jr      z,.paged
-        call    CLS                     ; no paging: say so and stop
+        call    CLSRAW                  ; no paging: say so and stop
         ld      bc,0700h
         ld      hl,T_NO128A
         ld      e,C_TEXT
@@ -407,7 +407,7 @@ NETLD:  ld      a,RECBANK
         ld      bc,3FFFh
         ld      (hl),l
         ldir
-        call    CLS
+        call    CLSRAW                  ; (CLS calls UNSHOW, which FAST has in the tape's last block: not loaded yet)
         ld      bc,0800h
         ld      hl,T_LOADN
         ld      e,C_TEXT
@@ -1180,7 +1180,7 @@ CLS:
         IF FAST || FAST48
         call    UNSHOW
         ENDIF
-        ld      hl,4000h                ; rows 0-15: the top two thirds
+CLSRAW: ld      hl,4000h                ; rows 0-15: the top two thirds
         ld      de,4001h
         ld      bc,1000h - 1
         ld      (hl),0
