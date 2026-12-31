@@ -42,7 +42,7 @@ def faults(changelog, header, image=None):
             found.append("there are changes after the release, but version %s has the serial number of %s" % (now, owner[floppy.serial(now)]))
     elif now != released[0]:
         found.append("version.h says %s, but the last release in CHANGELOG.md is %s" % (now, released[0]))
-    if numbers.split(",") != (now.split(".") + ["0", "0"])[:4]:
+    if numbers.split(",") != (now.replace(".rc", ".0").split(".") + ["0", "0"])[:4]:
         found.append("VERSION is %s, but VERSION_NUMBERS %s" % (now, numbers))
     if image is not None and struct.unpack_from("<I", image, 39)[0] != floppy.serial(now):
         found.append("the floppy has the serial number %08x, not version %s's %08x" % (struct.unpack_from("<I", image, 39)[0], now, floppy.serial(now)))
@@ -50,15 +50,17 @@ def faults(changelog, header, image=None):
 
 
 def planted():
-    """The check has to see each of these; the first three are right as they are."""
+    """The check has to see each of these; the good ones are right as they are."""
     one, two = "## After 2026.1 (not released)\n", "## K, in CalcSim Chess Windows NT 2026.1 (25 December 2026)\n"
     head = '#define VERSION "%s"\n#define VERSION_NUMBERS %s\n'
     disk = lambda n: bytes(39) + struct.pack("<I", n) + bytes(469)
     good = [(two, head % ("2026.1", "2026,1,0,0"), disk(0x20261001)), (one + two, head % ("2026.2", "2026,2,0,0"), disk(0x20262001)),
-            (one + two, head % ("2026.1.1", "2026,1,1,0"), disk(0x20261002))]
+            (one + two, head % ("2026.1.1", "2026,1,1,0"), disk(0x20261002)), (one + two, head % ("27.1.rc", "27,1,0,0"), disk(0x20271000)),
+            (two.replace("2026.1", "27.1") + two, head % ("27.1", "27,1,0,0"), disk(0x20271001))]
     bad = [(one + two, head % ("2026.1", "2026,1,0,0"), None), (two, head % ("2026.2", "2026,2,0,0"), None),
            (one + two + two, head % ("2026.2", "2026,2,0,0"), None), (one + two, head % ("2026.2", "2026,1,0,0"), None),
-           (one + two, head % ("2026.2", "2026,2,0,0"), disk(0x20261001)), (one, head % ("2026.2", "2026,2,0,0"), None)]
+           (one + two, head % ("2026.2", "2026,2,0,0"), disk(0x20261001)), (one, head % ("2026.2", "2026,2,0,0"), None),
+           (one + two, head % ("27.1.rc", "27,1,0,0"), disk(0x20271001)), (two.replace("2026.1", "27.1") + two, head % ("27.1.1", "27,1,1,0"), None)]
     return sum(not faults(*g) for g in good) == len(good) and sum(len(faults(*b)) == 1 for b in bad) == len(bad)
 
 

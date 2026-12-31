@@ -148,7 +148,8 @@ processor time, where the example is content with equal depth. After it stand ga
 - If the first final's gain doesn't show against a program from outside: no second round until it is clear why.
 
 How often it can be repeated is not known. On the 48K the file of a second lesson is the one in the table. The file of a third lesson has beaten the network it
-started from in 160,000 games of self-play on fresh openings, by 51.3 to 48.7 per cent. It is not released. Against two programs without a part in its training it scored better than
+started from in 160,000 games of self-play on fresh openings, by 51.3 to 48.7 per cent. It has been
+released since, on 30 December 2026, in [2027 RC4](https://github.com/Markus-Apfelbeck/retro-software/releases/tag/zx-calcsim-chess-2027-rc4). Against two programs without a part in its training it scored better than
 the network it started from, but by too little to be told from a lean of their own (30 December 2026).
 
 **Fresh rows of mixed origin were tried too.** Networks were also taught on without the new positions of their own search: once with the old rows alone, once with

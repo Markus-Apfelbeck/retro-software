@@ -3,26 +3,26 @@
 A chess program for the Jupiter Ace (Jupiter Cantab, 1982) with a 48K memory pack. Its engine is **Xaver V NNUE 16**, the engine of CalcSim Chess ZX Spectrum 48K 2027 RC3, from the
 same source (`../../xaver/engine`); screen, keyboard, clock and the way to and from Forth were written for this machine.
 
-**2027 alpha 2** (30 Dec 2026) is an alpha version. **It has never run on a real Jupiter Ace,** only on an emulated one. Whoever has one is invited to try it and to write how it went: see
+**2027 alpha 3** (30 Dec 2026) is an alpha version. **It has never run on a real Jupiter Ace,** only on an emulated one. Reports from real machines are very welcome: see
 [What would help](#what-would-help).
 
-![A game after the first moves](docs/shots/calcsim-chess-ace-2027-alpha.2-game.png)
+![A game after the first moves](docs/shots/calcsim-chess-ace-2027-alpha.3-game.png)
 
-More pictures: [the title](docs/shots/calcsim-chess-ace-2027-alpha.2-title.png), [the keys](docs/shots/calcsim-chess-ace-2027-alpha.2-keys.png), [the set-up](docs/shots/calcsim-chess-ace-2027-alpha.2-setup.png).
+More pictures: [the title](docs/shots/calcsim-chess-ace-2027-alpha.3-title.png), [the keys](docs/shots/calcsim-chess-ace-2027-alpha.3-keys.png), [the set-up](docs/shots/calcsim-chess-ace-2027-alpha.3-setup.png), [stopped clocks](docs/shots/calcsim-chess-ace-2027-alpha.3-clocks-off.png).
 
 ## Run it
 
 You need a Jupiter Ace with a **48K memory pack** and a cassette recorder, or something that plays a sound file. With less memory the program says NEEDS A 48K PACK and stops.
 
-1. Take the file you can use: `../images/calcsim-chess-ace-2027-alpha.2.tap` for devices that read tape files, or the sound of the cassette, `calcsim-chess-ace-2027-alpha.2.wav`,
+1. Take the file you can use: `../images/calcsim-chess-ace-2027-alpha.3.tap` for devices that read tape files, or the sound of the cassette, `chess.wav`,
    among the files of the release.
 2. Switch the Ace on. Type this one line, **in small letters**, and press ENTER:
 
        load chess chess ace
 
-3. Start the tape. Loading takes **about four minutes** (3:58). Then the title page appears; press a key.
+3. Start the tape. After some seconds the Ace says LOADING CALCSIM CHESS. Loading takes **about four minutes** (3:58) in all; then the title page appears; press a key.
 
-Load it on a freshly switched on Ace, if you can. Words of your own may be there, but no more than **about 600 bytes** of them; with more it says NOT ENOUGH ROOM, and your words stay
+Load it on a freshly switched on Ace, if you can. Words of your own may be there, but no more than **about 550 bytes** of them; with more it says NOT ENOUGH ROOM, and your words stay
 as they are.
 
 **If it doesn't load**
@@ -47,11 +47,11 @@ as they are.
 | `n` | a new game; two players stay two |
 | `b`, `r` | a move back, a move ahead |
 | `s` | swaps sides |
-| `t` | the next time level; both clocks begin anew |
+| `t` | the next time level; both clocks begin anew and run |
 | `h` | a hint |
 | `m` | two players, and with `m` again the Ace plays |
 | `f` | turns the board |
-| `c` | stops or starts the clocks; a new game always starts them |
+| `c` | stops or starts the clocks; the panel says CLOCKS OFF as long as they stand. `t` and a new game start them |
 | `e` | sets up a position, see below |
 | `q` | back to Forth |
 
@@ -86,9 +86,7 @@ The commands are those of Quirkafleeg 48K by Anders Strange (2026), so that a pl
 - **No sound, no opening book, no saving of games.**
 - **Nothing is known about its strength:** it has played no match.
 - **Two or more bishops that all stand on squares of one colour,** against a bare king: nobody can mate, but the program doesn't call it a draw.
-- **Stopped clocks show no sign.** After `c` it says CLOCKS OFF, but after the next move only the clocks that stand still tell you so. `c` starts them again; `t` says CLOCKS ANEW and
-  leaves them stopped.
-- **From move 100 on** the move list has no space between number and move.
+- **From move 10 on** the move list has no room for the letter of Black's promotion: it shows `A2A1`, whatever man the pawn becomes. The board is right.
 - **`16384 CALL` typed by hand** isn't the way back into the program. When your own words nearly fill Forth's memory, Forth itself has overwritten that place, and the machine can freeze.
   `go` looks first.
 - **An Ace with a 60 Hz picture** wasn't tried; the clocks count pictures and would run fast.
@@ -101,9 +99,9 @@ move now and then; no figure measured for the Spectrum is a figure for the Ace.
 
 **The network** is `../../xaver/engine/data/zx48-net16t.zn`, the same file as in ZX Spectrum 48K 2027 RC3: 768 pairs of a man and a square, 16 sums for each side. **Its teachers were
 Stockfish 19 and Rebel 17,** both run as separate programs. It learned from positions of games, 8,281,646 in its first step: 83.2 % from games of the project's own programs against themselves and
-each other, 2.1 % from searches of this engine, 7.6 % from games in which other programs played, 5.3 % of all from games with **Quirkafleeg** and 2.3 % from games with others, and 7.2 % one or
+each other, 2.1 % from searches of the project's program for the ZX Spectrum 128K, 7.6 % from games in which other programs played, 5.3 % of all from games with **Quirkafleeg** and 2.3 % from games with others, and 7.2 % one or
 two random moves beside a game position. Its output numbers were then fitted in games of the engine's C model against itself, and two more lessons followed, on 1,647,176 and 1,588,697 positions from
-the program's own searches, scored by Stockfish 19 alone. No code and no network of another program was used, and none is on the tape. More: `../../xaver/NOTICE`, section 4.
+searches of the program for the ZX Spectrum 48K, scored by Stockfish 19 alone. No code and no network of another program was used, and none is on the tape. More: `../../xaver/NOTICE`, section 4.
 
 ## Memory
 

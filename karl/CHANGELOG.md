@@ -1,11 +1,9 @@
 # Karl: changes
 
 A version of Karl names a search, as Willi's do (`../willi/README.md`, "Versions and signatures"). The release for Windows NT counts by
-year and number: CalcSim Chess Windows NT 2026.1 has the engine Karl I NN16.
+year and month since January 2027 (27.1, then 27.1.1), before by year and number: CalcSim Chess Windows NT 27.1 has the engine Karl I NN32, 2026.1 had Karl I NN16.
 
-## After 2026.1 (not released)
-
-The next version, 2026.2, is meant for January 2027.
+## Karl I NN32, in CalcSim Chess Windows NT 27.1 (2 January 2027)
 
 - **A larger network, Karl I NN32** (`net/`): 32 sums a side in place of 16, trained on 600,000 games of Karl and its own earlier programs with Karl's own scores. It
   costs about 8 % more clocks a node on the project's models of the Pentium Pro, and in every match it had that many nodes fewer. Against Stockfish 19 set to
@@ -45,7 +43,7 @@ The next version, 2026.2, is meant for January 2027.
 - **Moves with figurines** (`window/moves.c`; View, Notation): small signs of the pieces in place of the letters, in the list and in Karl's
   line, drawn from the same shapes as the board's pieces. Files and the clipboard keep the letters. White's and Black's moves
   stand in columns of their own.
-- **A serial number of its own for every version's floppy** (`window/floppy.py`), made from the version number: 2026-2001 for 2026.2. The
+- **A serial number of its own for every version's floppy** (`window/floppy.py`), made from the version number: 2027-1001 for 27.1. The
   build fails if a released version has it (`tests/serials.py`). It is a precaution; in one trial on the project's emulated machine
   Windows NT 4.0 also told two versions with the same number apart.
 

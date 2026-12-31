@@ -20,7 +20,7 @@ had before (`make NET=`), it searches Willi III.3's tree, node for node.
 | `tests/` | the signatures, the comparison of assembly and C, and the planted faults |
 | `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts; the network's data (`netdata.c`) and training (`nettrain.c`); `tests/netdata_check.py` repeats the rules that keep training, validation, test and match lines apart (needs python-chess, not part of `build.sh`) |
 
-**The first version is CalcSim Chess Windows NT 2026.1 of 25 December 2026, with the engine Karl I NN16**: a floppy with both programs. The versions are in
+**The newest version is CalcSim Chess Windows NT 27.1 of 2 January 2027, with the engine Karl I NN32**: a floppy with both programs. The first was 2026.1 of 25 December 2026. The versions are in
 `CHANGELOG.md`. Its playing strength on a Pentium Pro or under Windows NT has not been measured; "Test matches" below has two matches of the
 engine on a modern computer. Under Windows NT it has run on an emulated PC only.
 
@@ -85,8 +85,8 @@ names and no folders. A report from a Windows that is missing here is welcome as
 | 95, 98, Me | not tried | not tried |
 | 2000, XP, Vista, 7, 8, 10, and 11 on an x86 processor | not tried | not tried |
 
-The table holds for 2026.1's programs with the self-test built in and for the next version with the network of 32 sums; the latter was run with the wide and with the narrow text functions. "Self-test" means: the window opened, three moves were played and answered, a game was written and read again (29 and 30 December 2026). NT 4.0 and ReactOS ran on an emulated
-Pentium Pro PC, the other three on hosted machines, where nobody looked at the window. None of these machines had a sound output, so the sound is not tested. On NT 4.0 the released
+The table holds for 2026.1's programs with the self-test built in and for 27.1; the latter was run with the wide and with the narrow text functions. "Self-test" means: the window opened, three moves were played and answered, a game was written and read again (29 and 30 December 2026). NT 4.0 and ReactOS ran on an emulated
+Pentium Pro PC, the other three on hosted machines, where nobody looked at the window. Only one of these runs, on ReactOS, found a sound output, and nobody listened there, so the sound is not tested. On NT 4.0 the released
 `KARL.EXE` of 2026.1 also gave the expected search to depth 8.
 
 Both programs need the CMOV instructions of the Pentium Pro and say so on an older processor; that message has not been seen on such a processor yet. Windows 95 and 98 have most of the wide text functions only as
@@ -105,7 +105,7 @@ over two pipes; Karl thinks just below the window's priority, so the window answ
 - **Games:** Open and Save As read and write PGN; a file with several games gives its first. Copy Game, Copy Position (FEN) and Paste
   use the clipboard. After a game is opened or pasted two players are set; choose a side and Karl plays the other.
 - **The release** is a 1.44 MB floppy, `karl/build-window/calcsim-chess-nt.img` (`window/floppy.py`): the two programs, `README.TXT`, the licence and the terms of the parts that come from the compiler (`NOTICE.TXT`).
-  The same sources and compiler give the same bytes. Each version's floppy has a serial number made from the version number, 2026-2001 for 2026.2,
+  The same sources and compiler give the same bytes. Each version's floppy has a serial number made from the version number, 2027-1001 for 27.1,
   and the build fails if a released version already has it (`tests/serials.py`).
 - **Ends:** mate, stalemate, the third repetition, fifty moves, too little material and time are recognised and named. The two kinds of draw
   that a player would have to claim are given at once.
@@ -221,7 +221,7 @@ The network has 768 inputs, one for each kind of piece on each square, seen from
 Pentium Pro two sums share a 32-bit word and one addition adds both. Positions with kings and pawns only, or with one
 side's king alone, keep the evaluation of `c/eval.c`; against a bare king it is also told which way the mate lies.
 
-It is the second network. The first, with 16 sums a side, is in CalcSim Chess Windows NT 2026.1; the one described here is not in a release yet.
+It is the second network. The first, with 16 sums a side, is in CalcSim Chess Windows NT 2026.1, the one described here in 27.1.
 
 **Trained on the games of Karl and its own earlier programs only.** 600,000 games: 400,000 of Karl against itself and 200,000 against three
 earlier programs built from Karl's own sources. Eight tenths of the games gave the 40.2 million training positions, with the search
@@ -242,7 +242,7 @@ opening lines, each played with both colours. None of the figures is a rating, a
 | Match | Nodes a move, new and old | Games | Score of the new one | 95 % interval |
 |---|---|---|---|---|
 | network alone, against the first network at its best output size | 92,634 and 100,000 | 10,000 | 65.1 % | 64.4 to 65.9 % |
-| next version against 2026.1 | 185,268 and 200,000 | 8,000 | 71.8 % | 71.0 to 72.5 % |
+| 27.1 against 2026.1 | 185,268 and 200,000 | 8,000 | 71.8 % | 71.0 to 72.5 % |
 | the same | 463,170 and 500,000 | 8,000 | 71.0 % | 70.3 to 71.8 % |
 | the same | 1,852,680 and 2,000,000 | 1,000 | 73.3 % | 71.3 to 75.2 % |
 
@@ -290,15 +290,15 @@ with 32 on that model. The default stays 8 MB, because no match has shown a gain
 ## Test matches
 
 Its playing strength on a Pentium Pro or under Windows NT has not been measured. The engine's C code of 2026.1 played two test matches against Stockfish 19,
-built and run on a modern computer; it was not the program under Windows. The second match was played again with the next version.
+built and run on a modern computer; it was not the program under Windows. The second match was played again with that of 27.1.
 
 | Karl's version | Stockfish 19 set to | Games | Won | Drawn | Lost | Karl's score | 95 % interval |
 |---|---|---|---|---|---|---|---|
 | 2026.1 | 2300 | 1,400 | 1,067 | 67 | 266 | 78.6 % | 76.5 to 80.7 % |
 | 2026.1 | 2800 | 1,400 | 155 | 304 | 941 | 21.9 % | 20.1 to 23.7 % |
-| next, not released | 2800 | 1,400 | 229 | 335 | 836 | 28.3 % | 26.4 to 30.3 % |
+| 27.1 | 2800 | 1,400 | 229 | 335 | 836 | 28.3 % | 26.4 to 30.3 % |
 
-Line by line the next version scored 6.4 points in a hundred more than 2026.1, 95 % interval 3.8 to 9.0. Stockfish had 100,000 nodes a move and so had 2026.1; the next version
+Line by line 27.1 scored 6.4 points in a hundred more than 2026.1, 95 % interval 3.8 to 9.0. Stockfish had 100,000 nodes a move and so had 2026.1; 27.1
 had 92,634, because its larger network costs more time a node. Karl played without an opening book. 700 given opening lines were played twice in each match, with colours
 changed; the lines had been chosen as balanced with Stockfish 19 as the judge. Stockfish was limited by its own option UCI_Elo. Each score holds only
 against that setting: it is no rating of Karl, and it is not comparable with the scores of the project's other programs against Stockfish, which had
@@ -308,7 +308,7 @@ The first match was interrupted after 238 games by the time limit of the run, an
 games stayed. The match program then looked for input less often; before going on it gave every move of the 238 games again. The full record will
 follow on the challenge site.
 
-The match of the next version was started twice: in the first run a fault of the match program kept every game from beginning, so nothing had been seen before the second.
+The match of 27.1 was started twice: in the first run a fault of the match program kept every game from beginning, so nothing had been seen before the second.
 
 The two matches of 2026.1 were played with the sources of 24 December 2026, before the release. Every file of the evaluation, the network and the search is the same, byte for byte, in
 the release; of the engine's C only a comment in `c/perft.c` differs. The match program was built without the assembly, stopped at exactly the number

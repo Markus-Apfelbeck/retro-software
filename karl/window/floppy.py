@@ -17,19 +17,24 @@ sys.path.insert(0, str(HERE.parent))
 import version  # noqa: E402
 
 SECTOR, SECTORS, FAT_SECTORS, ROOT_ENTRIES = 512, 2880, 9, 224
-RELEASED = 2027, 1, None        # year, month and day of the release; None: the day is not fixed yet, and the files carry the 1st
-DATE = (RELEASED[0] - 1980) << 9 | RELEASED[1] << 5 | (RELEASED[2] or 1)        # at 12:00
+RELEASED = 2027, 1, 2           # year, month and day of the release
+DATE = (RELEASED[0] - 1980) << 9 | RELEASED[1] << 5 | RELEASED[2]        # at 12:00
 TIME = 12 << 11
 DATA = 1 + 2 * FAT_SECTORS + ROOT_ENTRIES * 32 // SECTOR
 
 
 def serial(name):
     """The volume's serial number for a version, "2026.1" or "2026.1.3": the year, the number and the correction plus 1, as
-    hexadecimal digits that read like it. 2026.1 gives 2026-1001, the number that its released floppy has."""
-    m = re.fullmatch(r"(20\d\d)\.(\d+)(?:\.(\d+))?", name)
-    if not m or not 1 <= int(m[2]) <= 15 or int(m[3] or 0) > 0xFFE:
+    hexadecimal digits that read like it. 2026.1 gives 2026-1001, the number that its released floppy has. From 2027 on
+    the year has two digits and a month follows: 27.1 gives 2027-1001 and 27.1.1 gives 2027-1002; 27.1.rc,
+    the candidate before 27.1, gives 2027-1000."""
+    m = re.fullmatch(r"(\d\d)\.(\d+)\.rc", name)
+    if m and 1 <= int(m[2]) <= 12:
+        return int("20" + m[1], 16) << 16 | int(m[2]) << 12
+    m = re.fullmatch(r"((?:20)?\d\d)\.(\d+)(?:\.(\d+))?", name)
+    if not m or not 1 <= int(m[2]) <= (15 if len(m[1]) == 4 else 12) or int(m[3] or 0) > 0xFFE:
         raise SystemExit("floppy: no serial number for the version %s" % name)
-    return int(m[1], 16) << 16 | int(m[2]) << 12 | int(m[3] or 0) + 1
+    return int("20" + m[1][-2:], 16) << 16 | int(m[2]) << 12 | int(m[3] or 0) + 1
 
 
 def text(path, page="ascii"):

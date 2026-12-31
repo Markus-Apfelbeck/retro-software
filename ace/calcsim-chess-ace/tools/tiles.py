@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tiles.py OUT.inc: the Ace's characters. The men are the Spectrum program's (../../../zx/calcsim-chess-zx/tools/pieces.py), the letters the cartridge's
-(font.py), both drawn for our programs.
+(font.py), both drawn for the project.
 
 White's body is lit, Black's dark, on both kinds of square. A solid man in lit dots is White on a dark square and, with bit 7, Black on a light one; an
 outline is Black on a dark square and, with bit 7, White on a light one. So 12 shapes of 4 characters do: TILES, codes 0-31 and 96-111, the kinds in

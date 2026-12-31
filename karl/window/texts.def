@@ -79,10 +79,10 @@ T(CANNOT_WRITE, "The game could not be written to this file:", "Die Partie konnt
 T(CHESS_GAMES, "Chess games (*.pgn)", "Schachpartien (*.pgn)", "Parties d'échecs (*.pgn)", "チェスの棋譜 (*.pgn)")
 T(ALL_FILES, "All files (*.*)", "Alle Dateien (*.*)", "Tous les fichiers (*.*)", "すべてのファイル (*.*)")
 T(ABOUT_TITLE, "About " NAME, "Info über " NAME, "À propos de " NAME, NAME " について")
-T(ABOUT_TEXT, NAME " " EDITION " " VERSION "\nEngine: " ENGINE ", written for the Pentium Pro\n\nThe CalcSim project, 2026. MIT licence.",
-  NAME " " EDITION " " VERSION "\nEngine: " ENGINE ", geschrieben für den Pentium Pro\n\nDas CalcSim-Projekt, 2026. MIT-Lizenz.",
-  NAME " " EDITION " " VERSION "\nMoteur : " ENGINE ", écrit pour le Pentium Pro\n\nLe projet CalcSim, 2026. Licence MIT.",
-  NAME " " EDITION " " VERSION "\nエンジン: " ENGINE " (Pentium Pro 向け)\n\nCalcSim プロジェクト、2026年。MIT ライセンス。")
+T(ABOUT_TEXT, NAME " " EDITION " " VERSION "\nEngine: " ENGINE ", written for the Pentium Pro\n\nThe CalcSim project, 2026-2027. MIT licence.",
+  NAME " " EDITION " " VERSION "\nEngine: " ENGINE ", geschrieben für den Pentium Pro\n\nDas CalcSim-Projekt, 2026-2027. MIT-Lizenz.",
+  NAME " " EDITION " " VERSION "\nMoteur : " ENGINE ", écrit pour le Pentium Pro\n\nLe projet CalcSim, 2026-2027. Licence MIT.",
+  NAME " " EDITION " " VERSION "\nエンジン: " ENGINE " (Pentium Pro 向け)\n\nCalcSim プロジェクト、2026-2027年。MIT ライセンス。")
 
 /* the menu */
 T(M_GAME, "&Game", "&Partie", "&Partie", "ゲーム(&G)")
