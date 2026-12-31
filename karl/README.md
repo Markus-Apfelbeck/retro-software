@@ -82,11 +82,13 @@ names and no folders. A report from a Windows that is missing here is welcome as
 | Server 2022 (build 20348) | runs, self-test | runs, expected search |
 | Server 2025 (build 26100) | runs, self-test | runs, expected search |
 | 11 on an ARM processor (build 26200) | runs, self-test | runs, expected search |
+| 11 on an x86 processor (build 26300) | runs, self-test | runs, expected search |
 | 95, 98, Me | not tried | not tried |
-| 2000, XP, Vista, 7, 8, 10, and 11 on an x86 processor | not tried | not tried |
+| 2000, XP, Vista, 7, 8, 10 | not tried | not tried |
 
-The table holds for 2026.1's programs with the self-test built in and for 27.1; the latter was run with the wide and with the narrow text functions. "Self-test" means: the window opened, three moves were played and answered, a game was written and read again (29 and 30 December 2026). NT 4.0 and ReactOS ran on an emulated
-Pentium Pro PC, the other three on hosted machines, where nobody looked at the window. Only one of these runs, on ReactOS, found a sound output, and nobody listened there, so the sound is not tested. On NT 4.0 the released
+The table holds for 2026.1's programs with the self-test built in and for 27.1; the latter was run with the wide and with the narrow text functions, on Windows 11 with an x86 processor with 27.1 and the wide ones alone. "Self-test" means: the window opened, three moves were played and answered, a game was written and read again (29 to 31 December 2026). NT 4.0 and ReactOS ran on an emulated
+Pentium Pro PC, Server 2022, Server 2025 and 11 on ARM on hosted machines, 11 on x86 on a PC of the project; on the last four nobody looked at the window. The self-tests on Server 2022, Server 2025 and 11 on ARM ran with files
+built from the same source by another version of the compiler, not with the release's files. ReactOS and 11 on x86 found a sound output, but nobody listened there, so the sound is not tested. On NT 4.0 the released
 `KARL.EXE` of 2026.1 also gave the expected search to depth 8.
 
 Both programs need the CMOV instructions of the Pentium Pro and say so on an older processor; that message has not been seen on such a processor yet. Windows 95 and 98 have most of the wide text functions only as
