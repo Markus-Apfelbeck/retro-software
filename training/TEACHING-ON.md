@@ -30,8 +30,14 @@ candidate 3, the 128K's in its 2027 RC1.
 **What these finals show, and what they don't.** They show that these two files are stronger in self-play than the files before them. They don't show which part of
 the way made them so: the new positions, the longer teaching, the new scores or the choice of the length. The new positions had one teacher, the old rows two. And
 each figure is one file, from one training (the mean of two orders of the same rows), against one other file; how far another training would differ hasn't been
-measured. **The match that would tell, new positions against old ones directly, on fresh openings and with several trainings of each kind, is planned and, as of
-30 December 2026, morning, hasn't been played.** The Commodore 64 stands on the other side of the scale: there several such lessons brought nothing, and the first file that leads, on openings used before,
+measured. **A later test tells more,** read on 31 December 2026, for the Spectrum 48K only. One network was taught on in four ways, six times each; half of every
+lesson was the same mixture of ordinary rows, and only the other half changed. The lessons with rows from a new search came out ahead of all three others, in self-play
+on fresh openings, 40,000 pairs for each training: by 8.9 Elo [+6.8, +11.1] against ordinary rows alone, by 13.2 [+10.8, +15.6] against ordinary rows repeated as often,
+and by 6.0 [+4.2, +7.8] against fresh rows from the program's own games (margins of 98.33 per cent, since three questions were asked at once). So it matters that the
+positions come from the new search. These are small steps, with one program and one starting network, against itself; what they are worth against other programs, the test
+doesn't say. Of the 40,000 openings 1,708 were later found to meet positions of older games; without them all three results stand.
+Each position of the search was shown about eleven times, each ordinary one of the first comparison about once; whether such repeating costs anything has not been
+shown. In that comparison the ordinary rows also carried the result of their game as a tenth of their mark, where they had one; the others carried none. None of these networks is part of a released program. Of the ordinary rows 5.7 per cent come from earlier searches, and the starting network had been taught with such rows before. The Commodore 64 stands on the other side of the scale: there several such lessons brought nothing, and the first file that leads, on openings used before,
 hadn't played its final by the morning of 30 December 2026.
 
 For both machines, programs that had no part in the training, one of them from the project itself, also scored worse against the new network than against the old
@@ -158,7 +164,7 @@ cent of the mixture, all of them from searches of the 128K's program. So this tr
 128K the file with the mixture led clearly, the one with the old rows alone lost. On the 48K the file with the same kind of mixture stood about level with the
 network it started from, and above the one with the old rows alone. Why it led on the one machine and not on the other is not known: whose games and searches the
 fresh rows came from and the network that was taught on both differ. **So this trial can't tell whether it matters more that positions are new or where they come
-from.**
+from.** The later test on the 48K, told under the table at the top, could.
 
 ## What did not work
 
