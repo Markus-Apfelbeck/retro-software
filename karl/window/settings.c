@@ -9,16 +9,17 @@
 
 #define KEY "Software\\CalcSim\\" NAME
 
-#define SETTINGS 12
-static const char *const names[SETTINGS] = { "X", "Y", "Width", "Height", "Largest", "Player", "Level", "Thinking", "Weaker", "Book",
-                                              "Language", "Signs" };
+#define SETTINGS 13
+static const char *const names[SETTINGS] = { "X", "Y", "Width", "Height", "Largest", "Player", "Level", "Thinking", "Weaker",
+                                              "Book", "BookWeaker", "Language", "Signs" };
 
 void settings_default(Settings *s)
 {
     ZeroMemory(s, sizeof *s);
     s->level = 1;
     s->thinking = 1;
-    s->book = 0;                        /* it cost strength against the network of 32 sums (CHANGELOG.md) */
+    s->book[0] = 0;                     /* it cost strength against the network of 32 sums (CHANGELOG.md) */
+    s->book[1] = 1;                     /* a weaker Karl opens in more ways with it */
 }
 
 void settings_read(Settings *s)

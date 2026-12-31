@@ -264,7 +264,7 @@ static int start_karl(void)             /* 0: he does not start */
     engine_say(text);
     wsprintfA(go, "setoption name Skill value %d", options.skill ? SKILLS + 1 - options.skill : 0);
     engine_say(go);
-    engine_say(options.book ? "setoption name OwnBook value true" : "setoption name OwnBook value false");
+    engine_say(options.book[!!options.skill] ? "setoption name OwnBook value true" : "setoption name OwnBook value false");
     if (levels[options.level].move)
         wsprintfA(go, "go movetime %d", (int)levels[options.level].move);
     else
@@ -428,7 +428,7 @@ static void menu_state(HMENU m)
     CheckMenuRadioItem(m, CM_LEVEL, CM_LEVEL + LEVELS - 1, CM_LEVEL + options.level, MF_BYCOMMAND);
     CheckMenuRadioItem(m, CM_SKILL, CM_SKILL + SKILLS, CM_SKILL + options.skill, MF_BYCOMMAND);
     CheckMenuRadioItem(m, CM_LETTERS, CM_SIGNS, options.signs ? CM_SIGNS : CM_LETTERS, MF_BYCOMMAND);
-    CheckMenuItem(m, CM_BOOK, options.book ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(m, CM_BOOK, options.book[!!options.skill] ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(m, CM_THINKING, options.thinking ? MF_CHECKED : MF_UNCHECKED);
     EnableMenuItem(m, CM_NOW, thinking ? MF_ENABLED : MF_GRAYED);
     EnableMenuItem(m, CM_BACK, game_count() ? MF_ENABLED : MF_GRAYED);
@@ -470,7 +470,9 @@ static void command(int c)
         return;
     }
     switch (c) {
-    case CM_BOOK: options.book = !options.book; break;
+    case CM_BOOK:                               /* for this strength; the other keeps its own */
+        options.book[!!options.skill] = !options.book[!!options.skill];
+        break;
     case CM_NEW: new_game(); break;
     case CM_OPEN:
         if (file_open(window, text, sizeof text))
@@ -699,7 +701,7 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int show)
     wide_start(strstr(line, "/narrow") != NULL);
     if (selftest_asked(line)) {
         settings_default(&options);             /* White for the player, the quickest level, and Karl thinks instead of looking into its book */
-        options.level = options.book = 0;
+        options.level = options.book[0] = 0;
         show = SW_SHOWNORMAL;
         selftest_start();
     } else

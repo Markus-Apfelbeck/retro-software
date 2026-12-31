@@ -40,7 +40,7 @@ benutzt werden kann.
 Das Eröffnungsbuch stammt allein aus @PLAYER@s eigenen Suchen.
 
 Nur auf einem emulierten PC erprobt, nicht auf einem echten. Die Spielstärke
-dieser Version ist nicht gemessen.
+auf einem Pentium Pro ist nicht gemessen.
 
 Freie Software unter der MIT-Lizenz (LICENSE.TXT); NOTICE.TXT enthält die
 Bedingungen der Teile, die vom Compiler stammen. Der Quelltext:

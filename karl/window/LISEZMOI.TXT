@@ -39,8 +39,8 @@ la fenêtre.
 
 Le livre d'ouvertures vient des seules recherches de @PLAYER@.
 
-Essayé sur un PC émulé seulement, pas sur un vrai. La force de jeu de cette
-version n'a pas été mesurée.
+Essayé sur un PC émulé seulement, pas sur un vrai. La force de jeu sur un
+Pentium Pro n'a pas été mesurée.
 
 Logiciel libre sous licence MIT (LICENSE.TXT) ; NOTICE.TXT donne les
 conditions des parties qui viennent du compilateur. Le code source :

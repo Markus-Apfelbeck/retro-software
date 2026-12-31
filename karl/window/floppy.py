@@ -17,7 +17,8 @@ sys.path.insert(0, str(HERE.parent))
 import version  # noqa: E402
 
 SECTOR, SECTORS, FAT_SECTORS, ROOT_ENTRIES = 512, 2880, 9, 224
-DATE = (2026 - 1980) << 9 | 12 << 5 | 25        # 25 Dec 2026, 12:00: the day of the release
+RELEASED = 2027, 1, None        # year, month and day of the release; None: the day is not fixed yet, and the files carry the 1st
+DATE = (RELEASED[0] - 1980) << 9 | RELEASED[1] << 5 | (RELEASED[2] or 1)        # at 12:00
 TIME = 12 << 11
 DATA = 1 + 2 * FAT_SECTORS + ROOT_ENTRIES * 32 // SECTOR
 

@@ -85,7 +85,7 @@ names and no folders. A report from a Windows that is missing here is welcome as
 | 95, 98, Me | not tried | not tried |
 | 2000, XP, Vista, 7, 8, 10, and 11 on an x86 processor | not tried | not tried |
 
-The runs of the table are those of 2026.1's programs with the self-test built in; the ones of the next version follow with it. "Self-test" means: the window opened, three moves were played and answered, a game was written and read again (29 and 30 December 2026). NT 4.0 and ReactOS ran on an emulated
+The table holds for 2026.1's programs with the self-test built in and for the next version with the network of 32 sums; the latter was run with the wide and with the narrow text functions. "Self-test" means: the window opened, three moves were played and answered, a game was written and read again (29 and 30 December 2026). NT 4.0 and ReactOS ran on an emulated
 Pentium Pro PC, the other three on hosted machines, where nobody looked at the window. None of these machines had a sound output, so the sound is not tested. On NT 4.0 the released
 `KARL.EXE` of 2026.1 also gave the expected search to depth 8.
 
@@ -110,7 +110,7 @@ over two pipes; Karl thinks just below the window's priority, so the window answ
 - **Ends:** mate, stalemate, the third repetition, fifty moves, too little material and time are recognised and named. The two kinds of draw
   that a player would have to claim are given at once.
 - **Weaker play, the opening book** (Level) and **the language** (View): eight weaker opponents (`uci/skill.c`); a book from Karl's own searches
-  (`uci/book.c`); English, German, French and Japanese (`window/texts.def`).
+  (`uci/book.c`), off at full strength and on for a weaker Karl unless told otherwise; English, German, French and Japanese (`window/texts.def`).
 - **Kept:** the window's place, the side, the level, the language and Karl's line, in one registry key (`HKEY_CURRENT_USER\Software\CalcSim\CalcSim
   Chess`). Nothing else is written there.
 

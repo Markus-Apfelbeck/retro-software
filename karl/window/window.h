@@ -70,7 +70,7 @@ int clipboard_get(HWND window, char *text, int size);
 typedef struct {
     int x, y, width, height, largest;   /* the window */
     int player;                         /* WHITE, BLACK, or 2: two players */
-    int level, thinking, skill, book;
+    int level, thinking, skill, book[2];         /* book: at full strength, and with a weaker Karl */
     int language;                       /* 1 + the language chosen, or 0: that of Windows */
     int signs;                          /* moves with the pieces' signs instead of letters */
     int set;                            /* the place is known; not in the registry */

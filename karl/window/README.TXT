@@ -35,8 +35,8 @@ window.
 
 @PLAYER@'s opening book comes from its own searches alone.
 
-Tested on an emulated PC only, not on a real one. The playing strength of
-this version has not been measured.
+Tested on an emulated PC only, not on a real one. Its playing strength on
+a Pentium Pro has not been measured.
 
 Free software under the MIT licence (LICENSE.TXT); NOTICE.TXT has the terms
 of the parts that come from the compiler. The source:
