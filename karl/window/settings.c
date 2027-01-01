@@ -9,13 +9,17 @@
 
 #define KEY "Software\\CalcSim\\" NAME
 
-static const char *const names[] = { "X", "Y", "Width", "Height", "Largest", "Player", "Level", "Thinking" };
+#define SETTINGS 13
+static const char *const names[SETTINGS] = { "X", "Y", "Width", "Height", "Largest", "Player", "Level", "Thinking", "Weaker",
+                                              "Book", "BookWeaker", "Language", "Signs" };
 
 void settings_default(Settings *s)
 {
     ZeroMemory(s, sizeof *s);
     s->level = 1;
     s->thinking = 1;
+    s->book[0] = 0;                     /* it cost strength against the network of 32 sums (CHANGELOG.md) */
+    s->book[1] = 1;                     /* a weaker Karl opens in more ways with it */
 }
 
 void settings_read(Settings *s)
@@ -26,7 +30,7 @@ void settings_read(Settings *s)
     if (RegOpenKeyExA(HKEY_CURRENT_USER, KEY, 0, KEY_READ, &k) != ERROR_SUCCESS)
         return;
     s->set = 1;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < SETTINGS; i++) {
         DWORD type, n = sizeof(DWORD), d;
         if (RegQueryValueExA(k, names[i], NULL, &type, (BYTE *)&d, &n) == ERROR_SUCCESS && type == REG_DWORD)
             v[i] = (int)d;
@@ -44,7 +48,7 @@ void settings_write(const Settings *s)
     int i;
     if (RegCreateKeyExA(HKEY_CURRENT_USER, KEY, 0, NULL, 0, KEY_WRITE, NULL, &k, &how) != ERROR_SUCCESS)
         return;
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < SETTINGS; i++)
         RegSetValueExA(k, names[i], 0, REG_DWORD, (const BYTE *)&v[i], sizeof(DWORD));
     RegCloseKey(k);
 }

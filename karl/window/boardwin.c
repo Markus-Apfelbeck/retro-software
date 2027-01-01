@@ -9,16 +9,19 @@
  */
 #include <windows.h>
 #include <windowsx.h>
+#include "texts.h"
 #include "window.h"
 #include "game.h"
 
 const char board_class[] = "CalcSimChessBoard";
 
-/* Colours of the 20 that Windows keeps at 256 colours, so that every display shows them without dots. */
+/* Colours of the 20 that Windows keeps at 256 colours, so that every display shows them without dots; but for the last move's frame, a
+ * warm green, darker on the dark squares. */
 #define LIGHT RGB(255, 251, 240)
 #define DARK RGB(192, 192, 192)
 #define MARK RGB(0, 0, 128)
-#define LAST RGB(0, 128, 128)
+#define LAST_LIGHT RGB(143, 160, 80)
+#define LAST_DARK RGB(110, 127, 58)
 
 static int flipped, square = 1, left, top;      /* of the picture: a square's side, the board's corner */
 static int picked = NO_SQ;                      /* the piece that waits for its target */
@@ -78,7 +81,8 @@ static void border(HDC dc, int x, int y, COLORREF colour, int width)
 static void draw_square(HDC dc, int s, const u32 *targets, int n)
 {
     const Board *b = game_board();
-    HBRUSH ground = CreateSolidBrush((FILE_OF(s) + RANK_OF(s)) & 1 ? LIGHT : DARK);
+    int light = (FILE_OF(s) + RANK_OF(s)) & 1;
+    HBRUSH ground = CreateSolidBrush(light ? LIGHT : DARK);
     int x, y, i, piece = SQUARES(b)[s], width = square / 20 + 1;
     RECT r;
 
@@ -89,7 +93,7 @@ static void draw_square(HDC dc, int s, const u32 *targets, int n)
     if (game_count()) {
         u32 m = game_move(game_count() - 1);
         if (M_FROM(m) == s || M_TO(m) == s)
-            border(dc, x, y, LAST, width);
+            border(dc, x, y, light ? LAST_LIGHT : LAST_DARK, width);
     }
     if (piece != EMPTY && !(dragging && moved && s == picked))
         draw_piece(dc, piece, x, y, square);
@@ -205,14 +209,14 @@ static int play(HWND w, int s)
     if (s == NO_SQ || from == NO_SQ || s == from)
         return 0;
     if (game_promotes(from, s)) {
-        HMENU all = LoadMenu(GetModuleHandle(NULL), MAKEINTRESOURCE(ID_PROMOTION));
+        HMENU all = menu_promotion();
         POINT at;
         int x, y;
         corner(s, &x, &y);
         at.x = x + square / 2;
         at.y = y + square / 2;
         ClientToScreen(w, &at);
-        kind = (int)TrackPopupMenu(GetSubMenu(all, 0), TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTBUTTON, at.x, at.y, 0, w, NULL) - CM_PROMOTE;
+        kind = (int)TrackPopupMenu(all, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTBUTTON, at.x, at.y, 0, w, NULL) - CM_PROMOTE;
         DestroyMenu(all);
         if (kind < KNIGHT || kind > QUEEN)
             return 0;
@@ -329,7 +333,7 @@ static LRESULT CALLBACK board_proc(HWND w, UINT message, WPARAM a, LPARAM b)
         }
         return 0;
     }
-    return DefWindowProc(w, message, a, b);
+    return DefWindowProcA(w, message, a, b);
 }
 
 void board_register(HINSTANCE instance)

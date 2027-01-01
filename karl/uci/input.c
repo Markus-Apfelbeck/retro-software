@@ -32,7 +32,7 @@ int input_bytes(char *to, int size, int wait)
 }
 #endif
 
-static char text[16384];                /* what has come and was not yet asked for */
+static char text[INPUT_MAX];            /* what has come and was not yet asked for */
 static int length;
 static int ended;
 

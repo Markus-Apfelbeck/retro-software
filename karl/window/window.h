@@ -7,9 +7,7 @@
 #define WINDOW_H
 
 #define ID_ICON 1
-#define ID_MENU 1
 #define ID_KEYS 1
-#define ID_PROMOTION 2
 
 #define CM_NEW 100
 #define CM_OPEN 101
@@ -26,13 +24,26 @@
 #define CM_LEVEL 130                    /* and the next numbers */
 #define CM_FLIP 140
 #define CM_THINKING 141
+#define CM_BOOK 142
+#define CM_LETTERS 148
+#define CM_SIGNS 149
+#define CM_LANGUAGE 144                 /* + the language (texts.h) */
 #define CM_ABOUT 150
 #define CM_PROMOTE 160                  /* + the kind */
+#define CM_SKILL 170                    /* + how much weaker Karl plays: 0 full strength, SKILLS the weakest */
+#define SKILLS 8                        /* as in uci/skill.h */
 
 #ifndef RC_INVOKED
 void draw_piece(HDC dc, int piece, int x, int y, int square);
+void draw_sign(HDC dc, int kind, int x, int y, int size);
 
-extern const char board_class[];        /* the board's window class (boardwin.c) */
+/* Moves as text or with the pieces' signs in place of the letters (moves.c). They come with English letters. */
+int moves_width(HDC dc, const char *moves, int signs);
+void moves_draw(HDC dc, const char *moves, int signs, int x, int y);
+void moves_wrapped(HDC dc, const char *moves, int signs, const RECT *r);        /* as many lines as fit */
+#define MOVES_LINE 16                   /* the height of a line with signs, in dots */
+
+extern const char board_class[];       /* the board's window class (boardwin.c) */
 void board_register(HINSTANCE instance);
 void board_flip(HWND board, int black_below);
 int board_flipped(void);
@@ -50,8 +61,8 @@ void engine_end(void);
 /* Games as files and on the clipboard (files.c). They return 0 if nothing came of it, and have then said why. */
 int file_open(HWND window, char *text, int size);
 int file_save(HWND window, const char *text, int size);
-int file_read(const char *path, char *text, int size);    /* without the dialogue and without a message */
-int file_write(const char *path, const char *text, int size);
+int file_read(const WCHAR *path, char *text, int size);   /* without the dialogue and without a message */
+int file_write(const WCHAR *path, const char *text, int size);
 int clipboard_put(HWND window, const char *text);
 int clipboard_get(HWND window, char *text, int size);
 
@@ -59,7 +70,10 @@ int clipboard_get(HWND window, char *text, int size);
 typedef struct {
     int x, y, width, height, largest;   /* the window */
     int player;                         /* WHITE, BLACK, or 2: two players */
-    int level, thinking, set;
+    int level, thinking, skill, book[2];         /* book: at full strength, and with a weaker Karl */
+    int language;                       /* 1 + the language chosen, or 0: that of Windows */
+    int signs;                          /* moves with the pieces' signs instead of letters */
+    int set;                            /* the place is known; not in the registry */
 } Settings;
 void settings_default(Settings *s);
 void settings_read(Settings *s);

@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <string.h>
 #include "window.h"
+#include "wide.h"
 #include "game.h"
 #include "report.h"
 #include "selftest.h"
@@ -98,6 +99,7 @@ void selftest_start(void)
     SetUnhandledExceptionFilter(stopped);
     report_line(NAME " " EDITION " " VERSION ", engine " ENGINE ", self-test of the window");
     report_system();
+    report_line("texts go through ... %s functions of Windows", wide_is_narrow() ? "the narrow" : "the wide");
     report_functions();
     karl();
     report_step("window made");
@@ -119,16 +121,18 @@ static u32 some_move(void)
     return m;
 }
 
-static void file(const char *game)
+static void file(HWND w, const char *game)
 {
+    WCHAR wide[MAX_PATH];
     char path[MAX_PATH], back[8192];
     int n = (int)strlen(game);
+    (void)w;
     report_step("game written to a file and read again");
-    if (!beside(path, "SELFTEST.PGN")) {
+    if (!beside(path, "SELFTEST.PGN") || !MultiByteToWideChar(CP_ACP, 0, path, -1, wide, MAX_PATH)) {
         result(0, "", "NO, no path");
         return;
     }
-    result(file_write(path, game, n) && file_read(path, back, sizeof back) && !strcmp(game, back), "yes, the same", "NO");
+    result(file_write(wide, game, n) && file_read(wide, back, sizeof back) && !strcmp(game, back), "yes, the same", "NO");
     DeleteFileA(path);
 }
 
@@ -170,7 +174,7 @@ int selftest_tick(HWND w, void (*play)(u32 move), const char *(*game)(void))
         }
     } else if (step == 3) {
         sound();
-        file(game());
+        file(w, game());
         report_line(faults ? "END, with %d faults" : "END, everything as it should be", faults);
         report_close();
         step = 4;

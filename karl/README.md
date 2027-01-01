@@ -18,9 +18,9 @@ had before (`make NET=`), it searches Willi III.3's tree, node for node.
 | `window/` | CalcSim Chess, the window for Windows NT 4.0 in which Karl is the opponent |
 | `bare/` | the few functions the engine needs in place of a C library and a system, for the clock model and a bare PC |
 | `tests/` | the signatures, the comparison of assembly and C, and the planted faults |
-| `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts; the network's data (`netdata.c`) and training (`nettrain.c`) |
+| `tools/` | the clock model of the Pentium Pro (`p6sim.c`), its test and the tables made from its counts; the network's data (`netdata.c`) and training (`nettrain.c`); `tests/netdata_check.py` repeats the rules that keep training, validation, test and match lines apart (needs python-chess, not part of `build.sh`) |
 
-**The first version is CalcSim Chess Windows NT 2026.1 of 25 December 2026, with the engine Karl I NN16**: a floppy with both programs. The versions are in
+**The newest version is CalcSim Chess Windows NT 27.1 of 2 January 2027, with the engine Karl I NN32**: a floppy with both programs. The first was 2026.1 of 25 December 2026. The versions are in
 `CHANGELOG.md`. Its playing strength on a Pentium Pro or under Windows NT has not been measured; "Test matches" below has two matches of the
 engine on a modern computer. Under Windows NT it has run on an emulated PC only.
 
@@ -54,6 +54,8 @@ it.
   `tests/twins.c` gives both all their arguments on the positions of random games. `tests/faults.py` plants 126 faults in
   the assembly and `tests/netfaults.py` 13 in the network's, one at a time, and each must be found.
 - **Endings.** `tests/endings.py` plays won positions against a bare king to the mate, before the fifty-move rule makes them draws.
+- **The last moment.** `tests/lastmoment.py` gives Karl 66 won positions with 1, 600 and 650 ms left for the game, on a clock that counts
+  nodes: it may not stalemate where another move does not. With the fault of 2026.1 planted it does.
 - **Dialogue.** `test_uci.py` gives Karl and a second program the same UCI lines: Karl's C built for the host, and Willi for
   the build with the evaluation before the network. The answers must be the same except for the name: castling, en passant, promotion, mate, stalemate, a game of 240 half-moves, options, both kinds
   of line end, a time limit, orders that come while it thinks (`stop`, `isready`, `quit`), the signal to move now, and the
@@ -80,15 +82,17 @@ names and no folders. A report from a Windows that is missing here is welcome as
 | Server 2022 (build 20348) | runs, self-test | runs, expected search |
 | Server 2025 (build 26100) | runs, self-test | runs, expected search |
 | 11 on an ARM processor (build 26200) | runs, self-test | runs, expected search |
+| 11 on an x86 processor (build 26300) | runs, self-test | runs, expected search |
 | 95, 98, Me | not tried | not tried |
-| 2000, XP, Vista, 7, 8, 10, and 11 on an x86 processor | not tried | not tried |
+| 2000, XP, Vista, 7, 8, 10 | not tried | not tried |
 
-"Self-test" means: the window opened, three moves were played and answered, a game was written and read again (29 and 30 December 2026). NT 4.0 and ReactOS ran on an emulated
-Pentium Pro PC, the other three on hosted machines, where nobody looked at the window. None of these machines had a sound output, so the sound is not tested. On NT 4.0 the released
+The table holds for 2026.1's programs with the self-test built in and for 27.1; the latter was run with the wide and with the narrow text functions, on Windows 11 with an x86 processor with 27.1 and the wide ones alone. "Self-test" means: the window opened, three moves were played and answered, a game was written and read again (29 to 31 December 2026). NT 4.0 and ReactOS ran on an emulated
+Pentium Pro PC, Server 2022, Server 2025 and 11 on ARM on hosted machines, 11 on x86 on a PC of the project; on the last four nobody looked at the window. The self-tests on Server 2022, Server 2025 and 11 on ARM ran with files
+built from the same source by another version of the compiler, not with the release's files. ReactOS and 11 on x86 found a sound output, but nobody listened there, so the sound is not tested. On NT 4.0 the released
 `KARL.EXE` of 2026.1 also gave the expected search to depth 8.
 
-Both programs need the CMOV instructions of the Pentium Pro and say so on an older processor; that message has not been seen on such a processor yet. Both use the narrow text functions,
-which Windows 95 and 98 have too; whether they run there is not known.
+Both programs need the CMOV instructions of the Pentium Pro and say so on an older processor; that message has not been seen on such a processor yet. Windows 95 and 98 have most of the wide text functions only as
+empty shells, so the window has a second way with the narrow ones (`window/wide.c`). `/narrow` takes it on any Windows. Whether that is enough for the two is not known. NT 3.51 does not start programs made for 4.0.
 
 ## The window
 
@@ -103,10 +107,13 @@ over two pipes; Karl thinks just below the window's priority, so the window answ
 - **Games:** Open and Save As read and write PGN; a file with several games gives its first. Copy Game, Copy Position (FEN) and Paste
   use the clipboard. After a game is opened or pasted two players are set; choose a side and Karl plays the other.
 - **The release** is a 1.44 MB floppy, `karl/build-window/calcsim-chess-nt.img` (`window/floppy.py`): the two programs, `README.TXT`, the licence and the terms of the parts that come from the compiler (`NOTICE.TXT`).
-  The same sources and compiler give the same bytes.
+  The same sources and compiler give the same bytes. Each version's floppy has a serial number made from the version number, 2027-1001 for 27.1,
+  and the build fails if a released version already has it (`tests/serials.py`).
 - **Ends:** mate, stalemate, the third repetition, fifty moves, too little material and time are recognised and named. The two kinds of draw
   that a player would have to claim are given at once.
-- **Kept:** the window's place, the side, the level and Karl's line, in one registry key (`HKEY_CURRENT_USER\Software\CalcSim\CalcSim
+- **Weaker play, the opening book** (Level) and **the language** (View): eight weaker opponents (`uci/skill.c`); a book from Karl's own searches
+  (`uci/book.c`), off at full strength and on for a weaker Karl unless told otherwise; English, German, French and Japanese (`window/texts.def`).
+- **Kept:** the window's place, the side, the level, the language and Karl's line, in one registry key (`HKEY_CURRENT_USER\Software\CalcSim\CalcSim
   Chess`). Nothing else is written there.
 
 ## C and assembly
@@ -149,7 +156,7 @@ Both columns are means of four orders of linking. The two were compared on small
 `p6sim`. Both are calculations. Neither column has paging: with pages of 4 KB, as a program under Windows NT has them,
 the last line's program takes about 13 clocks a node more on the second model with the 8 MB hash table.
 
-The quiescence search came after the network, so it is counted with it, over the 38,990 nodes of today's `bench 5` and
+The quiescence search came after the network, so it is counted with it, here and in the next section the first one with 16 sums ("The network" has the clocks with 32), over the 38,990 nodes of today's `bench 5` and
 again as the mean of four orders of linking:
 
 | Step | Clocks a node on the model `p6sim` | Clocks a node on the second model |
@@ -175,14 +182,81 @@ On a processor of today (Core i9-13900T, shared with other work) ten runs of `be
 start and 2.6 s after the fourth line of the table. The single runs of one program differed by almost a factor of two,
 so this shows the direction and no more.
 
+### Where a node's time goes, and what was tried last
+
+Counted on 25 Dec 2026 on `p6sim` for `bench 5` (38,990 nodes, one order of linking): 1,596 instructions and 1,398 clocks a node.
+
+| Part | Share of the clocks |
+|---|---|
+| move generation | 21.5 % |
+| search and quiescence | 21.3 % |
+| exchanges | 14.6 % |
+| network | 13.7 % |
+| make and unmake | 11.9 % |
+| checks and legality | 9.3 % |
+| move choice | 4.3 % |
+| hash table | 1.0 % |
+| evaluation by hand | 0.1 % |
+| other | 2.3 % |
+
+`bench 7`, with four times the nodes, moves no share by more than 1.2 points. The second model counts whole runs only: 1,490
+clocks a node with pages of 4 KB, the mean of four orders of linking.
+
+Three changes were looked at. None is in the program:
+
+| Change | `p6sim` | Second model |
+|---|---|---|
+| exchanges: all attackers found in one pass over the pieces | -2.3 % | -0.2 % |
+| the functions placed in an order found by trial | -1.7 % | -1.4 %, less than orders of linking differ by themselves (2.6 %) |
+| the network's step only when a value is asked for, and a memory of values | about -1 %, an estimate | not measured |
+
+**Open:** the two models disagree on the first change, and the reason is not known. A step is taken only if both models show it
+beyond the differences between orders of linking.
+
+Judging a position before its move is made was tried as well. Four nodes in ten end at once, so their boards need not be
+made. The tree stayed the same and a node took 40 instructions less, but slightly more clocks: 1,367 against 1,356 on `p6sim`.
+
 ## The network
 
-The network has 768 inputs, one for each kind of piece on each square, seen from both sides, one layer of 16 sums a side and
-32 output weights, all whole numbers (`net/net.c`). A move changes the sums by the rows of the pieces it moves or takes. On the
+The network has 768 inputs, one for each kind of piece on each square, seen from both sides, one layer of 32 sums a side and
+64 output weights, all whole numbers (`net/net.c`). A move changes the sums by the rows of the pieces it moves or takes. On the
 Pentium Pro two sums share a 32-bit word and one addition adds both. Positions with kings and pawns only, or with one
-side's king alone, keep the evaluation of `c/eval.c`.
+side's king alone, keep the evaluation of `c/eval.c`; against a bare king it is also told which way the mate lies.
 
-**Trained on Karl's own games only.** Karl played 200,000 games against itself at 8 plies a move, from random openings
+It is the second network. The first, with 16 sums a side, is in CalcSim Chess Windows NT 2026.1, the one described here in 27.1.
+
+**Trained on the games of Karl and its own earlier programs only.** 600,000 games: 400,000 of Karl against itself and 200,000 against three
+earlier programs built from Karl's own sources. Eight tenths of the games gave the 40.2 million training positions, with the search
+scores, all of them Karl's, and the games' results. No score, weight or game of a program that is not the project's own was used. One older link exists: the evaluation that scored
+the first 200,000 games had been fitted to the results of Willi's games against itself, and their first 8 plies had been chosen with
+Stockfish 19 as the judge. No score of that program entered the fit.
+
+**Chosen by games, not by its error.** Networks with 16, 24 and 32 sums were trained; 32 were the best at equal reckoned time. Twelve networks of 32 sums, two ways of training
+with six starts each, then played 2,000 games each against the first network, and the best went on. It had the highest error of the twelve on
+positions held back from training. Its score in that choice is not quoted, because the best of twelve looks better than it is.
+
+**What it costs.** 32 sums take more work a node: 1,574 and 1,688 clocks on the two models of the Pentium Pro against 1,458 and 1,565 for the first network
+(32 positions of real games, four orders of linking). In every match below it therefore had 92,634 nodes for 100,000 of the version before.
+
+**What it gains.** Each bar was written down before the first game. All matches ran on a modern computer with the C code, limited by nodes, on given
+opening lines, each played with both colours. None of the figures is a rating, and none was measured on a Pentium Pro.
+
+| Match | Nodes a move, new and old | Games | Score of the new one | 95 % interval |
+|---|---|---|---|---|
+| network alone, against the first network at its best output size | 92,634 and 100,000 | 10,000 | 65.1 % | 64.4 to 65.9 % |
+| 27.1 against 2026.1 | 185,268 and 200,000 | 8,000 | 71.8 % | 71.0 to 72.5 % |
+| the same | 463,170 and 500,000 | 8,000 | 71.0 % | 70.3 to 71.8 % |
+| the same | 1,852,680 and 2,000,000 | 1,000 | 73.3 % | 71.3 to 75.2 % |
+
+A match against its own earlier version overstates a gain. Against a program that is no relative the gain was much smaller: 6.4 points in a hundred ("Test matches", below).
+
+The opening lines were random ones that Karl's own search had found nearly balanced. 17 of the 4,000 of the last three matches were found afterwards in games or lines that had taught or fitted one of the project's programs. Without them every score is
+the same to within 0.1 points in a hundred. The three matches were played before the last change of the program, the bishop and knight ending; that change
+left the search of 1,995 of 2,000 positions from the games as it was, and the other five had eight men or fewer.
+
+### The first network
+
+**Trained on Karl's own games only as well.** For the first network, with 16 sums a side, Karl played 200,000 games against itself at 8 plies a move, from random openings
 that it had checked itself. The 13.8 million training positions carry Karl's own search scores and the games' results;
 no game, score or weight of another program was used for it. One older link exists: the evaluation that gave those scores had
 been fitted to the results of Willi's games against itself, and their first 8 plies had been chosen with Stockfish 19 as the judge.
@@ -217,15 +291,17 @@ with 32 on that model. The default stays 8 MB, because no match has shown a gain
 
 ## Test matches
 
-Its playing strength on a Pentium Pro or under Windows NT has not been measured. The engine's C code played two test matches against Stockfish 19,
-built and run on a modern computer; it was not the program under Windows.
+Its playing strength on a Pentium Pro or under Windows NT has not been measured. The engine's C code of 2026.1 played two test matches against Stockfish 19,
+built and run on a modern computer; it was not the program under Windows. The second match was played again with that of 27.1.
 
-| Stockfish 19 set to | Games | Won | Drawn | Lost | Karl's score | 95 % interval |
-|---|---|---|---|---|---|---|
-| 2300 | 1,400 | 1,067 | 67 | 266 | 78.6 % | 76.5 to 80.7 % |
-| 2800 | 1,400 | 155 | 304 | 941 | 21.9 % | 20.1 to 23.7 % |
+| Karl's version | Stockfish 19 set to | Games | Won | Drawn | Lost | Karl's score | 95 % interval |
+|---|---|---|---|---|---|---|---|
+| 2026.1 | 2300 | 1,400 | 1,067 | 67 | 266 | 78.6 % | 76.5 to 80.7 % |
+| 2026.1 | 2800 | 1,400 | 155 | 304 | 941 | 21.9 % | 20.1 to 23.7 % |
+| 27.1 | 2800 | 1,400 | 229 | 335 | 836 | 28.3 % | 26.4 to 30.3 % |
 
-Both sides had 100,000 nodes a move, and Karl played without an opening book. 700 given opening lines were played twice in each match, with colours
+Line by line 27.1 scored 6.4 points in a hundred more than 2026.1, 95 % interval 3.8 to 9.0. Stockfish had 100,000 nodes a move and so had 2026.1; 27.1
+had 92,634, because its larger network costs more time a node. Karl played without an opening book. 700 given opening lines were played twice in each match, with colours
 changed; the lines had been chosen as balanced with Stockfish 19 as the judge. Stockfish was limited by its own option UCI_Elo. Each score holds only
 against that setting: it is no rating of Karl, and it is not comparable with the scores of the project's other programs against Stockfish, which had
 other numbers of nodes. No game of these matches is used to train Karl.
@@ -234,13 +310,16 @@ The first match was interrupted after 238 games by the time limit of the run, an
 games stayed. The match program then looked for input less often; before going on it gave every move of the 238 games again. The full record will
 follow on the challenge site.
 
-The matches were played with the sources of 24 December 2026, before the release. Every file of the evaluation, the network and the search is the same, byte for byte, in
+The match of 27.1 was started twice: in the first run a fault of the match program kept every game from beginning, so nothing had been seen before the second.
+
+The two matches of 2026.1 were played with the sources of 24 December 2026, before the release. Every file of the evaluation, the network and the search is the same, byte for byte, in
 the release; of the engine's C only a comment in `c/perft.c` differs. The match program was built without the assembly, stopped at exactly the number
 of nodes asked for, and looked for input less often.
 
 ## What it does not do yet
 
-Karl does not think on the opponent's time (`go ponder`), and it has no opening book and no weaker levels.
+Karl does not think on the opponent's time (`go ponder`). The window's Japanese texts have been seen
+under an English Windows NT 4.0 in a trial with a Japanese font added, at the window's least size, but not on a Japanese Windows yet.
 
 No speed on a real Pentium Pro is claimed here; it has not been measured.
 

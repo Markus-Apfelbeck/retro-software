@@ -144,6 +144,7 @@ static u32 bench_signature;             /* of the last bench, for the self-test 
 /* The bench positions to depth D (max_nodes 0), or each searched until it has spent max_nodes
  * nodes (depth 0): a search stopped in an iteration, the only kind in which what is done with that
  * iteration (PartialRoot, Willi II.1 light) changes the move; the fixed-depth bench never stops. */
+
 static int cmd_bench(int depth, u64 max_nodes)
 {
     static Board b;

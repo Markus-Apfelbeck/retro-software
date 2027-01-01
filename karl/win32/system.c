@@ -46,8 +46,13 @@ int getrusage(int who, struct rusage *ru)
     FILETIME created, ended, kernel, user;
 
     (void)who;
-    if (!GetProcessTimes(GetCurrentProcess(), &created, &ended, &kernel, &user))
-        return -1;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &ended, &kernel, &user)) {      /* Windows 95 and 98 do not count it: all time then */
+        DWORD now = GetTickCount();
+        ZeroMemory(ru, sizeof *ru);
+        ru->ru_utime.tv_sec = (long)(now / 1000);
+        ru->ru_utime.tv_usec = (long)(now % 1000) * 1000;
+        return 0;
+    }
     split(&kernel, &ru->ru_stime);
     split(&user, &ru->ru_utime);
     return 0;

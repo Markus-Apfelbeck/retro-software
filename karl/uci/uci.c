@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/time.h>
 #include "board.h"
 #include "movegen.h"
 #include "search.h"
@@ -25,11 +26,18 @@
 #include "tt.h"
 #include "uci.h"
 #include "input.h"
+#include "book.h"
+#include "skill.h"
 #include "version.h"
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
+static int own_book;            /* play from the opening book: UCI's own name for it is OwnBook */
+static int skill;               /* 1 to SKILLS: play weaker (skill.c); 0: full strength */
+static u32 fixed_chance;        /* what the book and a weak Karl choose by; 0: the clock */
+
 static struct { const char *name; int *flag; } option_table[] = {
+    { "OwnBook", &own_book },
     { "TT", &search_options.tt },
     { "PVS", &search_options.pvs },
     { "Aspiration", &search_options.aspiration },
@@ -56,6 +64,10 @@ static struct { const char *name; int *flag; } option_table[] = {
     { "LazyEval", &search_options.lazy_eval },
 #endif
     { "PartialRoot", &search_options.partial_root },
+#ifdef KARL_NET         /* switches of Karl's own; the build before the network has the options of the engine it started from */
+    { "ProvenRoot", &search_proven_root },
+    { "ThreatsUnreduced", &search_threats_unreduced },
+#endif
     { "GatedVerify", &search_options.gated_verify },
     { "GradedThreats", &search_options.graded_threats },
     { "Razoring", &search_options.razoring },
@@ -77,6 +89,18 @@ static struct { const char *name; int *flag; } option_table[] = {
 };
 
 /* One UCI option by name; also used by the command line (main.c: bench with options). */
+/* A table smaller than asked for is said; without any table there is no search. */
+static void table_made(int how)
+{
+    if (how < 0) {
+        printf("info string no memory for the hash table\n");
+        fflush(stdout);
+        exit(1);
+    }
+    if (how > 0)
+        printf("info string not enough memory: the hash table has %lu KB\n", ((unsigned long)tt_mask + 1) / 32);
+}
+
 int uci_set_option(const char *name, const char *value)
 {
     int i;
@@ -87,11 +111,25 @@ int uci_set_option(const char *name, const char *value)
     }
 #endif
     if (strcmp(name, "Hash") == 0) {
-        tt_init(atoi(value) > 0 ? atoi(value) : 1);
+        table_made(tt_init(atoi(value) > 0 ? atoi(value) : 1));
         return 0;
     }
+    if (strcmp(name, "Chance") == 0) {         /* the same number, the same moves: for tests */
+        fixed_chance = (u32)atol(value);
+        return 0;
+    }
+    if (strcmp(name, "Skill") == 0) {
+        skill = atoi(value) > 0 && atoi(value) <= SKILLS ? atoi(value) : 0;
+        return 0;
+    }
+#ifdef KARL_NET
+    if (strcmp(name, "RFPThreatFrom") == 0) {
+        search_rfp_threat_from = atoi(value) > 0 ? atoi(value) : 1;
+        return 0;
+    }
+#endif
     if (strcmp(name, "HashKB") == 0) {         /* the table in kilobytes: a machine below 1 MB */
-        tt_init_kb(atol(value) >= 32 ? atol(value) : 32);
+        table_made(tt_init_kb(atol(value) >= 32 ? atol(value) : 32));
         return 0;
     }
     if (strcmp(name, "Profile") == 0) {        /* every option of a profile at once (config.h) */
@@ -111,6 +149,21 @@ int uci_set_option(const char *name, const char *value)
             return 0;
         }
     return -1;
+}
+
+/*
+ * A game longer than the board's history: only what is_repetition() can still ask for stays, the moves since the last capture or
+ * pawn move. Of more than KEEP of them the last ones do: beyond the fifty moves every position of the search is a draw anyway.
+ */
+#define KEEP 200
+static void forget_old_moves(Board *b)
+{
+    int keep = b->fifty < KEEP ? b->fifty : KEEP;
+    memmove(b->hist, b->hist + b->ply - keep, (size_t)keep * sizeof b->hist[0]);
+    b->ply = keep;
+#ifdef KARL_NET
+    net_refresh(b);             /* its sums lie by the ply */
+#endif
 }
 
 static void set_position(Board *b, char *line)
@@ -135,7 +188,7 @@ static void set_position(Board *b, char *line)
             if (!m)
                 break;              /* an illegal move: keep the position before it */
             if (b->ply >= MAX_HIST - MAX_PLY - 8)
-                break;
+                forget_old_moves(b);
             make_move(b, m);
             tok = strtok(NULL, " \t\r\n");
         }
@@ -164,6 +217,16 @@ static int look(void)
     return asked;
 }
 
+/* The clock's hundredths, spread over the word by Knuth's multiplier (2^32 divided by the golden ratio). */
+static u32 chance(void)
+{
+    struct timeval t;
+    if (fixed_chance)
+        return fixed_chance;
+    gettimeofday(&t, NULL);
+    return (u32)((((u32)t.tv_sec * 100 + (u32)t.tv_usec / 10000) * 2654435769UL & 0xffffffffUL) >> 8);
+}
+
 static void go(Board *b, const char *line)
 {
     SearchLimits lim;
@@ -171,6 +234,20 @@ static void go(Board *b, const char *line)
     char mv[6], pm[6];
     long t, remaining, inc, mtg;
 
+    endless = strstr(line, "infinite") != 0;
+    if ((own_book || skill) && !endless) {
+        /* the weaker half plays without the book: good openings and then its own moves would be two players */
+        u32 x = chance(), m = own_book && (!skill || skill > SKILLS / 2) ? book_move(b, x) : 0, moves[MAX_MOVES];
+        const char *how = "book";
+        if (!m && skill && gen_legal(b, moves))
+            how = "skill", m = skill_move(b, skill, x);
+        if (m) {
+            move_to_uci(m, mv);
+            printf("info string %s\nbestmove %s\n", how, mv);
+            fflush(stdout);
+            return;
+        }
+    }
     memset(&lim, 0, sizeof lim);
     memset(&res, 0, sizeof res);    /* without a legal move think() leaves the reply unset */
     if ((t = arg_long(line, "depth")) > 0)
@@ -274,7 +351,7 @@ static void on_usr1(int sig)
 int uci_loop(void)
 {
     static Board b;
-    char line[8192];
+    static char line[INPUT_MAX];
     int i;
 
     signal(SIGUSR1, on_usr1);
@@ -299,6 +376,11 @@ int uci_loop(void)
             printf("option name Profile type combo default %s var full var light var willi-I\n",
                    search_profile == KARL_PROFILE_FULL ? "full" : search_profile == KARL_PROFILE_LIGHT
                    ? "light" : "willi-I");
+            printf("option name Skill type spin default 0 min 0 max %d\n", SKILLS);
+#ifdef KARL_NET
+            printf("option name RFPThreatFrom type spin default 1 min 1 max 7\n");
+#endif
+            printf("option name Chance type spin default 0 min 0 max 2147483647\n");
             for (i = 0; option_table[i].name; i++)
                 printf("option name %s type check default %s\n", option_table[i].name,
                        *option_table[i].flag ? "true" : "false");
@@ -323,6 +405,8 @@ int uci_loop(void)
             go(&b, line);
         } else if (strcmp(line, "state") == 0) {
             print_state(&b);
+        } else if (strcmp(line, "key") == 0) {          /* our extension, for book/make.py */
+            printf("key %08lx\n", (unsigned long)book_key(&b));
         } else if (strcmp(line, "quit") == 0) {
             break;
         }

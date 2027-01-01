@@ -4,39 +4,42 @@
  * Our own code, MIT licence.
  */
 #include <windows.h>
-#include <commdlg.h>
 #include "window.h"
-#include "version.h"
+#include "texts.h"
+#include "wide.h"
 
-static int choose(HWND w, char *path, int save)
+/* One pair of the dialogue's filter, a text and a pattern, each with its zero; returns the place behind it. */
+static WCHAR *pair(WCHAR *to, const WCHAR *what, const WCHAR *pattern)
 {
-    OPENFILENAMEA o;
-    ZeroMemory(&o, sizeof o);
-    o.lStructSize = OPENFILENAME_SIZE_VERSION_400A;     /* later Windows versions made it larger, and NT 4.0 refuses that */
-    o.hwndOwner = w;
-    o.lpstrFilter = "Chess games (*.pgn)\0*.pgn\0All files (*.*)\0*.*\0";
-    o.lpstrFile = path;
-    o.nMaxFile = MAX_PATH;
-    o.lpstrDefExt = "pgn";
-    o.Flags = OFN_HIDEREADONLY | OFN_PATHMUSTEXIST | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
-    *path = 0;
-    return save ? GetSaveFileNameA(&o) : GetOpenFileNameA(&o);
+    wide_copy(to, what);
+    to += lstrlenW(to) + 1;
+    wide_copy(to, pattern);
+    return to + lstrlenW(to) + 1;
 }
 
-static int failed(HWND w, const char *what, const char *path)
+static int choose(HWND w, WCHAR *path, int save)
 {
-    char t[MAX_PATH + 80];
-    wsprintfA(t, "%s\n%s", what, path);
-    MessageBoxA(w, t, NAME, MB_OK | MB_ICONEXCLAMATION);
+    WCHAR filter[160], *end = pair(pair(filter, words(T_CHESS_GAMES), L"*.pgn"), words(T_ALL_FILES), L"*.*");
+    *end = 0;
+    return wide_choose_file(w, path, filter, (int)(end + 1 - filter), save);
+}
+
+static int failed(HWND w, int what, const WCHAR *path)
+{
+    WCHAR t[MAX_PATH + 100];
+    wide_copy(t, words(what));
+    wide_append(t, L"\n");
+    wide_append(t, path);
+    wide_message(w, t, words(T_NAME), MB_OK | MB_ICONEXCLAMATION);
     return 0;
 }
 
-int file_read(const char *path, char *text, int size)
+int file_read(const WCHAR *path, char *text, int size)
 {
     HANDLE f;
     DWORD n = 0;
     int good;
-    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    f = wide_create_file(path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING);
     good = f != INVALID_HANDLE_VALUE && ReadFile(f, text, (DWORD)size - 1, &n, NULL);
     if (f != INVALID_HANDLE_VALUE)
         CloseHandle(f);
@@ -44,12 +47,12 @@ int file_read(const char *path, char *text, int size)
     return good;
 }
 
-int file_write(const char *path, const char *text, int size)
+int file_write(const WCHAR *path, const char *text, int size)
 {
     HANDLE f;
     DWORD n = 0;
     int good;
-    f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    f = wide_create_file(path, GENERIC_WRITE, 0, CREATE_ALWAYS);
     good = f != INVALID_HANDLE_VALUE && WriteFile(f, text, (DWORD)size, &n, NULL) && n == (DWORD)size;
     if (f != INVALID_HANDLE_VALUE)
         CloseHandle(f);
@@ -58,14 +61,14 @@ int file_write(const char *path, const char *text, int size)
 
 int file_open(HWND w, char *text, int size)
 {
-    char path[MAX_PATH];
-    return choose(w, path, 0) && (file_read(path, text, size) || failed(w, "This file cannot be read:", path));
+    WCHAR path[MAX_PATH];
+    return choose(w, path, 0) && (file_read(path, text, size) || failed(w, T_CANNOT_READ, path));
 }
 
 int file_save(HWND w, const char *text, int size)
 {
-    char path[MAX_PATH];
-    return choose(w, path, 1) && (file_write(path, text, size) || failed(w, "The game could not be written to this file:", path));
+    WCHAR path[MAX_PATH];
+    return choose(w, path, 1) && (file_write(path, text, size) || failed(w, T_CANNOT_WRITE, path));
 }
 
 int clipboard_put(HWND w, const char *text)

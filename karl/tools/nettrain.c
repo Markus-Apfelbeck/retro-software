@@ -8,13 +8,20 @@
  * function and is compared with 0.7 logistic(score / S) + 0.3 result by the squared error. S is the scale with which the
  * scores of the training games predict their results best. Optimiser: Adam (Kingma and Ba, ICLR 2015, algorithm 1).
  * Shares 0 to 7 train, 8 decides when to stop, 9 is not looked at here. Own work, MIT licence.
+ *
+ * The same records and seed give the same file on every computer with IEEE 754 arithmetic: + - * / and the square root are exact to the
+ * last bit there, and nothing else is used. So no exp() or pow() of a library, whose last bits differ, no -ffast-math, which adds
+ * in another order, and no fused multiply-add, which rounds once instead of twice:
+ *   cc -O3 -march=native -std=gnu99 -ffp-contract=off -fno-math-errno -fno-trapping-math [-DH=32] [-DMIRROR] -o nettrain nettrain.c -lm
  */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef H                               /* -DH=24, -DH=32: a wider layer; -DMIRROR: the board mirrored by the own king's half */
 #define H 16
+#endif
 #define BATCH 16384
 #define LIMIT_IN (100.0f / 127)         /* the integers' bounds: 100 of 127, and 127 of 32 a centipawn */
 #define SHIFT 5
@@ -43,7 +50,22 @@ static unsigned rnd(unsigned n)
     return (unsigned)((state >> 32) % n);
 }
 
-static float logistic(float x) { return 1 / (1 + expf(-x)); }
+/* e^x for |x| <= 87: x = n ln 2 + r with |r| <= ln 2 / 2, Taylor's series to r^7 (relative error below 1e-7), times 2^n. ln 2 in two
+ * parts, the first with few digits, so that n times it is exact (Cody and Waite, Software Manual for the Elementary Functions, 1980). */
+static float exponential(float x)
+{
+    union { float f; int i; } power;
+    int n;
+    float r;
+    x = x > 87 ? 87 : x < -87 ? -87 : x;
+    n = (int)(x * 1.44269504f + (x < 0 ? -0.5f : 0.5f));
+    r = x - n * 0.693359375f;
+    r = r + n * 2.12194440e-4f;
+    power.i = (n + 127) << 23;
+    return power.f * (1 + r * (1 + r * (1 / 2.0f + r * (1 / 6.0f + r * (1 / 24.0f + r * (1 / 120.0f + r * (1 / 720.0f + r / 5040)))))));
+}
+
+static float logistic(float x) { return 1 / (1 + exponential(-x)); }
 
 /* The inputs that are on, White's view and Black's: the own side's pieces first, the board turned upside down for Black. */
 static int inputs(const Record *r, int *w, int *b)
@@ -56,13 +78,26 @@ static int inputs(const Record *r, int *w, int *b)
             b[n] = (p < 6 ? p + 6 : p - 6) * 64 + (i ^ 56);
             n++;
         }
+#ifdef MIRROR
+    {
+        int k, wk = 0, bk = 0;
+        for (k = 0; k < n; k++) {
+            if (w[k] >> 6 == 5)
+                wk = w[k] & 4 ? 7 : 0;
+            if (b[k] >> 6 == 5)
+                bk = b[k] & 4 ? 7 : 0;
+        }
+        for (k = 0; k < n; k++)
+            w[k] ^= wk, b[k] ^= bk;
+    }
+#endif
     return n;
 }
 
 static float forward(const Net *t, const Record *r, int f[2][32], int *n, float c[2 * H])
 {
     int v, i, k;
-    float y = t->out_bias;
+    float y = t->out_bias, part[8] = { 0 };
     *n = inputs(r, f[r->side], f[r->side ^ 1]);
     for (v = 0; v < 2; v++) {
         float a[H];
@@ -73,8 +108,11 @@ static float forward(const Net *t, const Record *r, int f[2][32], int *n, float 
         for (i = 0; i < H; i++)
             c[v * H + i] = a[i] < 0 ? 0 : a[i] > 1 ? 1 : a[i];
     }
-    for (i = 0; i < 2 * H; i++)
-        y += t->out[i] * c[i];
+    for (i = 0; i < 2 * H; i += 8)      /* eight sums side by side: an order that is fixed and still fills a vector */
+        for (k = 0; k < 8; k++)
+            part[k] += t->out[i + k] * c[i + k];
+    for (k = 0; k < 8; k++)
+        y += part[k];
     return y;
 }
 
@@ -120,6 +158,9 @@ static void write_net(const char *path, unsigned long seed)
     /* the bias carries half a unit of the shift, so that the output is rounded and not cut off */
     fprintf(f, "/* Written by tools/nettrain.c, seed %lu. */\n#define NET_H %d\n#define NET_SHIFT %d\n#define NET_OUT_BIAS %d\n", seed, H, SHIFT,
             fixed(best.out_bias * S * (1 << SHIFT)) + (1 << (SHIFT - 1)));
+#ifdef MIRROR
+    fprintf(f, "#define NET_MIRROR\n");
+#endif
     fprintf(f, "#define NET_BIAS(X)");
     for (i = 0; i < H; i += 2)
         fprintf(f, " X(%d,%d)", fixed(best.bias[i] * 127), fixed(best.bias[i + 1] * 127));
@@ -142,10 +183,10 @@ static void write_net(const char *path, unsigned long seed)
 int main(int argc, char **argv)
 {
     FILE *f;
-    long n, k, step = 0;
+    long n, k;
     int epoch, epochs = 60, since = 0, since_cut = 0, i;
     unsigned long seed;
-    float rate = 0.001f, a, b;
+    float rate = 0.001f, a, b, power1 = 1, power2 = 1;
     double lowest = 1e9;
     if (argc < 4 || !(f = fopen(argv[1], "rb")))
         return 2;
@@ -189,7 +230,8 @@ int main(int argc, char **argv)
         double seen = 0, v;
         float lim = 127.0f * 127 / (S * (1 << SHIFT));
         for (k = n_train - 1; k > 0; k--) {     /* Fisher and Yates' shuffle */
-            long j = (long)((((unsigned long long)rnd(1u << 31) << 31) | rnd(1u << 31)) % (unsigned long long)(k + 1));
+            unsigned long long high = rnd(1u << 31), low = rnd(1u << 31);       /* C leaves the order within one expression open */
+            long j = (long)((high << 31 | low) % (unsigned long long)(k + 1));
             unsigned t = train[k];
             train[k] = train[j];
             train[j] = t;
@@ -222,9 +264,8 @@ int main(int argc, char **argv)
                             grad.in[fe[v2][q]][i] += da[i];
                 }
             }
-            step++;
-            c1 = 1 - powf(0.9f, (float)step);
-            c2 = 1 - powf(0.999f, (float)step);
+            c1 = 1 - (power1 *= 0.9f);
+            c2 = 1 - (power2 *= 0.999f);
             for (i = 0; i < NP; i++) {
                 u[i] = 0.9f * u[i] + 0.1f * g[i];
                 w[i] = 0.999f * w[i] + 0.001f * g[i] * g[i];

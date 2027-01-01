@@ -19,7 +19,8 @@
 #   - the UCI dialogue (test_uci.py): the program against its own C alone, and the one with the earlier evaluation
 #     against Willi, the engine Karl started from: the same lines but for the name;
 #   - won endings against a bare king, played to the mate (tests/endings.py);
-#   - the window's game (window/test_game.c), its rules and its notation;
+#   - won positions with next to no time left, in which no win may be given away by stalemate (tests/lastmoment.py);
+#   - the window's game (window/test_game.c), its rules and its notation; its texts in four languages (tests/texts.py);
 #   - if the cross compiler is installed (gcc-mingw-w64-i686), karl.exe: the system's calls come from win32/, and the
 #     program may import only the functions named in win32/imports.txt, all of which NT 4.0 has. CI runs karl.exe on a
 #     Windows of today against the same signatures and the recorded dialogue.
@@ -138,13 +139,20 @@ dialogue build "$NAME" build-64/karl "$NAME"
 dialogue build-own "$OLD" build-willi/willi "$START"
 python3 -I -B tests/endings.py build/karl > build/endings.txt || { cat build/endings.txt; exit 1; }
 tail -1 build/endings.txt
+# with next to no time left, no win given away by stalemate; one fault planted
+CC32=$CC32 python3 -I -B tests/lastmoment.py build > build/lastmoment.txt || { cat build/lastmoment.txt; exit 1; }
+tail -1 build/lastmoment.txt
 echo "karl: $NAME ($(wc -c < build/karl) bytes, 32 bits) uses no MMX or SSE; with its earlier evaluation it searches as $START"
+
+# every version of the floppy has a serial number of its own
+python3 -I -B tests/serials.py
 
 # the window's game: notation, the ends of a game, taking back; without a window, on this host
 mkdir -p build-game
 "$CC" $STRICT -Wno-overlength-strings -Ic -I. -Iwindow window/test_game.c window/game.c window/pgn.c c/board.c c/movegen.c -o build-game/test_game
 build-game/test_game > build-game/game.txt || { cat build-game/game.txt; exit 1; }
 tail -1 build-game/game.txt
+python3 -I -B tests/texts.py
 
 MINGW=i686-w64-mingw32
 if command -v $MINGW-gcc > /dev/null 2>&1; then
@@ -169,8 +177,10 @@ if command -v $MINGW-gcc > /dev/null 2>&1; then
   mkdir -p $W
   python3 -I -B window/icon.py $W/chess.ico
   cmp $W/chess.ico window/chess.ico
+  python3 -I -B window/shapes.py $W/shapes.def
+  cmp $W/shapes.def window/shapes.def
   FLAGS="$FLAGS -DWINVER=0x0400 -D_WIN32_WINNT=0x0400 -Ic -I. -Iwindow -Iwin32"
-  for f in window/main window/engine window/files window/settings window/boardwin window/pieces window/game window/pgn c/board c/movegen; do
+  for f in window/main window/wide window/engine window/files window/settings window/texts window/menu window/boardwin window/pieces window/moves window/shapes window/game window/pgn c/board c/movegen; do
     $MINGW-gcc $FLAGS -c $f.c -o $W/${f#*/}.o
   done
   for f in win32/report window/selftest; do
@@ -182,6 +192,7 @@ if command -v $MINGW-gcc > /dev/null 2>&1; then
   no_mmx $W pe-i386 $MINGW-objdump
   python3 -I -B win32/imports.py $MINGW-objdump $W/cschess.exe win32/imports-window.txt
   python3 -I -B window/floppy.py $W/cschess.exe build-win/karl.exe $W/calcsim-chess-nt.img
+  python3 -I -B tests/serials.py $W/calcsim-chess-nt.img
   sha256sum $W/cschess.exe build-win/karl.exe $W/calcsim-chess-nt.img
 elif [ "${KARL_REQUIRE_MINGW:-0}" = 1 ]; then
   echo "karl: the Windows program needs $MINGW-gcc" >&2

@@ -187,8 +187,8 @@ jobs:
       - name: UCI dialogue
         run: python -I -B karl/test_uci.py karl/build-win/karl.exe - karl/build/dialogue.txt -
 
-  # On which Windows does it run? Both programs try themselves and write a report (win32/report.h). A report is kept also when a
-  # step fails: its last line shows where.
+  # On which Windows does it run? Both programs try themselves and write a report (win32/report.h). The window is run twice: with the
+  # wide functions of the NT line, and as on Windows 95 and 98 with the narrow ones. A report is kept also when a step fails: its last line shows where.
   karl-selftest:
     name: self-test on ${{ matrix.windows }}
     needs: build
@@ -209,15 +209,18 @@ jobs:
         run: |
           $bad = 0
           mkdir reports | Out-Null
-          mkdir try | Out-Null
-          Copy-Item karl/build-win/karl.exe, karl/build-window/cschess.exe try
-          $p = Start-Process try/cschess.exe /selftest -PassThru
-          if (-not $p.WaitForExit(300000)) { $p.Kill(); 'the window: not at its end after five minutes'; $bad = 1 }
-          elseif ($p.ExitCode -ne 0) { "the window: exit code $($p.ExitCode)"; $bad = 1 }
-          Get-Process karl -ErrorAction SilentlyContinue | Stop-Process
-          foreach ($report in 'SELFTEST', 'KARLTEST') {
-            if (Test-Path "try/$report.TXT") { Copy-Item "try/$report.TXT" reports; "== $report"; Get-Content "try/$report.TXT" }
-            else { "no $report.TXT"; $bad = 1 }
+          foreach ($way in 'wide', 'narrow') {
+            mkdir $way | Out-Null
+            Copy-Item karl/build-win/karl.exe, karl/build-window/cschess.exe $way
+            $arguments = if ($way -eq 'narrow') { '/selftest /narrow' } else { '/selftest' }
+            $p = Start-Process "$way/cschess.exe" $arguments -PassThru
+            if (-not $p.WaitForExit(300000)) { $p.Kill(); "${way}: not at its end after five minutes"; $bad = 1 }
+            elseif ($p.ExitCode -ne 0) { "${way}: exit code $($p.ExitCode)"; $bad = 1 }
+            Get-Process karl -ErrorAction SilentlyContinue | Stop-Process
+            foreach ($report in 'SELFTEST', 'KARLTEST') {
+              if (Test-Path "$way/$report.TXT") { Copy-Item "$way/$report.TXT" "reports/$way-$report.TXT"; "== $way $report"; Get-Content "$way/$report.TXT" }
+              else { "${way}: no $report.TXT"; $bad = 1 }
+            }
           }
           exit $bad
       - uses: actions/upload-artifact@v4

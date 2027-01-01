@@ -1,7 +1,7 @@
 /*
  * net_p6.S -- Karl on the Pentium Pro: the network's step and output (KARL_NET). net/net.c is the specification.
  *
- * A step is, for each of the 16 words of both views, a load, one or two additions and one or two subtractions and a store,
+ * A step is, for each word of both views, a load, one or two additions and one or two subtractions and a store,
  * in one line without a branch; castling, en passant and promotion go to the C. The output has no branch either: the clip is
  * a table and the weights are written into the multiplications, which take 4 clocks and overlap (Intel 242816, table
  * 2-1). Conventions and rules: p6/p6.h. Our own code, MIT licence.
@@ -12,8 +12,12 @@
 #if defined(KARL_ASM_NET)
 
 #define SPECIAL ((7 << 14) | (2 << 17) | (4 << 17))     /* promotion, en passant, castling */
-#define ROW (2 * NET_H)                 /* bytes of a row, and of a view */
-#define PLY 6                           /* log2 of the two views' bytes */
+#if NET_H > 16
+#define PLY 7                           /* log2 of the two views' bytes */
+#else
+#define PLY 6
+#endif
+#define ROW (1 << (PLY - 1))            /* bytes of a row, and of a view */
 
 /* The view's words from those of the ply before (both at EDI): the row at ECX+EBP comes, the one at ECX+EBX goes. */
         .macro  GOES first
@@ -38,6 +42,13 @@
         .set    i, i + 4
         .endr
         .endm
+
+/* from White's rows to Black's: the board turned, and the mirror if one view alone has it */
+#ifdef NET_MIRROR
+#define BLACK (%esp)
+#else
+#define BLACK $56*ROW
+#endif
 
         .text
 /* void net_step_p6(const Board *b [EAX]) */
@@ -65,24 +76,50 @@ SYM(net_step_p6):
         shrl    $7, %ebp
         andl    $127, %ebx
         andl    $127, %ebp
+#ifdef NET_MIRROR
+        movl    B_SQ(%eax,%ebp,4), %edx
+        andl    $7, %edx
+        cmpl    $KING, %edx
+        je      .Lstep_king
+.Lstep_same:                                    /* the views' turns, all bits or none; for Black that against White's */
+        movl    B_KING(%eax), %edx
+        movl    B_KING+4(%eax), %ecx
+        shll    $29, %edx
+        shll    $29, %ecx
+        sarl    $31, %edx
+        sarl    $31, %ecx
+        andl    $7*ROW, %edx
+        andl    $7*ROW, %ecx
+        pushl   %edx
+        xorl    %edx, %ecx
+        xorl    $56*ROW, %ecx
+        pushl   %ecx
+#endif
         movl    B_SQ(%eax,%ebp,4), %eax         /* the piece */
-        movl    %ebx, %edx                      /* EBX, EBP: the squares' rows, (s + (s & 7)) / 2 * 32 */
+        movl    %ebx, %edx                      /* EBX, EBP: the squares' rows, (s + (s & 7)) / 2 * ROW */
         andl    $7, %edx
         addl    %edx, %ebx
         movl    %ebp, %edx
         andl    $7, %edx
-        shll    $4, %ebx
+        shll    $PLY-2, %ebx
         addl    %edx, %ebp
         movl    SYM(net_rows)(,%eax,4), %ecx
-        shll    $4, %ebp
+        shll    $PLY-2, %ebp
+#ifdef NET_MIRROR
+        xorl    4(%esp), %ebx
+        xorl    4(%esp), %ebp
+#endif
         testl   %esi, %esi
         jne     .Lstep_take
         GOES    0
         movl    SYM(net_rows)+64(,%eax,4), %ecx
-        xorl    $56*ROW, %ebx
-        xorl    $56*ROW, %ebp
+        xorl    BLACK, %ebx
+        xorl    BLACK, %ebp
         GOES    ROW
 .Lstep_done:
+#ifdef NET_MIRROR
+        addl    $8, %esp
+#endif
         popl    %ebp
         popl    %edi
         popl    %esi
@@ -96,21 +133,33 @@ SYM(net_step_p6):
         TAKES   0
         popl    %esi
         movl    SYM(net_rows)+64(,%eax,4), %ecx
-        xorl    $56*ROW, %ebx
+        xorl    BLACK, %ebx
         movl    SYM(net_rows)+64(,%esi,4), %esi
-        xorl    $56*ROW, %ebp
+        xorl    BLACK, %ebp
         TAKES   ROW
         jmp     .Lstep_done
 
 .Lstep_pass:
         shll    $PLY, %ecx
         .set    i, 0
-        .rept   NET_H
+        .rept   ROW / 2
         movl    SYM(net_acc)-2*ROW+i(%ecx), %eax
         movl    %eax, SYM(net_acc)+i(%ecx)
         .set    i, i + 4
         .endr
         ret
+#ifdef NET_MIRROR
+        .p2align 4
+.Lstep_king:                                    /* from one half of the board to the other: a view is counted anew */
+        movl    %ebx, %edx
+        xorl    %ebp, %edx
+        testl   $4, %edx
+        je      .Lstep_same
+        popl    %ebp
+        popl    %edi
+        popl    %esi
+        popl    %ebx
+#endif
 .Lstep_c:
         jmp     SYM(net_step_c)
 

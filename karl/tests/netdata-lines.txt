@@ -1,0 +1,2 @@
+# one line; the games of netdata-games.txt meet it after each of its moves, game 8 with colours exchanged
+e2e4 e7e5 b1c3	0

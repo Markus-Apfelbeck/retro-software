@@ -4,7 +4,7 @@
 #include "board.h"
 /* bench at this depth, and what it has to give for the engine named; build.sh compares the line with tests/signatures.json. */
 #define SELFTEST_DEPTH 6
-#define SELFTEST_ENGINE "Karl I NN16"
-#define SELFTEST_SIGNATURE 0x61f78276
+#define SELFTEST_ENGINE "Karl I NN32"
+#define SELFTEST_SIGNATURE 0xb4d5c971
 int karl_selftest(int called, int (*bench)(int depth, u64 nodes), const u32 *signature);
 #endif

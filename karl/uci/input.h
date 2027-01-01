@@ -6,6 +6,10 @@
 #ifndef KARL_INPUT_H
 #define KARL_INPUT_H
 
+/* The longest line, and what may wait unread: the longest game the rules allow without a claim, some 11,900 half-moves of up to
+ * six characters with their spaces, few of them promotions. */
+#define INPUT_MAX 65536
+
 /* The next line without its end, waiting for it; 0 when the input has ended. A line that does not fit is cut. */
 int input_line(char *line, int size);
 
