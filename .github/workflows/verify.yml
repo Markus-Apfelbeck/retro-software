@@ -62,22 +62,19 @@ jobs:
         timeout-minutes: 10
         if: matrix.machine == 'c64' || matrix.machine == 'vc20' || matrix.machine == 'pet'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq acme vice > /dev/null
+          sudo sh .github/packages.sh acme vice
           acme --version | head -1
       - name: ACME (leo, c128, nes)
         timeout-minutes: 10
         if: matrix.machine == 'leo' || matrix.machine == 'c128' || matrix.machine == 'nes'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq acme > /dev/null
+          sudo sh .github/packages.sh acme
           acme --version | head -1
       - name: GNU binutils and gcc for m68k (willi)
         timeout-minutes: 10
         if: matrix.machine == 'willi'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq binutils-m68k-linux-gnu gcc-m68k-linux-gnu > /dev/null
+          sudo sh .github/packages.sh binutils-m68k-linux-gnu gcc-m68k-linux-gnu
           m68k-linux-gnu-as --version | head -1
           m68k-linux-gnu-gcc --version | head -1
           cargo --version
@@ -86,14 +83,13 @@ jobs:
         timeout-minutes: 10
         if: matrix.machine == 'karl' || matrix.machine == 'simon'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc-multilib > /dev/null
+          sudo sh .github/packages.sh gcc-multilib
           cc --version | head -1
       - name: the Windows cross compiler (karl)
         timeout-minutes: 10
         if: matrix.machine == 'karl'
         run: |
-          sudo apt-get install -y -qq gcc-mingw-w64-i686 > /dev/null
+          sudo sh .github/packages.sh gcc-mingw-w64-i686
           i686-w64-mingw32-gcc --version | head -1
           echo KARL_REQUIRE_MINGW=1 >> "$GITHUB_ENV"
       - name: build and compare
@@ -123,8 +119,7 @@ jobs:
       - name: GNU binutils and gcc for m68k
         timeout-minutes: 10
         run: |
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev gcc-m68k-linux-gnu binutils-m68k-linux-gnu > /dev/null
+          sh .github/packages.sh --no-install-recommends python3 gcc libc6-dev gcc-m68k-linux-gnu binutils-m68k-linux-gnu
           m68k-linux-gnu-as --version | head -1
           m68k-linux-gnu-gcc --version | head -1
       - name: build and compare
@@ -141,8 +136,7 @@ jobs:
       - name: GNU binutils and gcc for m68k
         timeout-minutes: 10
         run: |
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends python3 gcc-m68k-linux-gnu binutils-m68k-linux-gnu > /dev/null
+          sh .github/packages.sh --no-install-recommends python3 gcc-m68k-linux-gnu binutils-m68k-linux-gnu
           m68k-linux-gnu-as --version | head -1
           m68k-linux-gnu-gcc --version | head -1
       - name: build and compare
@@ -159,8 +153,7 @@ jobs:
       - name: mingw-w64 for i686
         timeout-minutes: 10
         run: |
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends python3 gcc libc6-dev gcc-mingw-w64-i686-win32 > /dev/null
+          sh .github/packages.sh --no-install-recommends python3 gcc libc6-dev gcc-mingw-w64-i686-win32
           i686-w64-mingw32-gcc-win32 --version | head -1
       - name: build and compare
         run: REACTOS_REQUIRE_SAME=1 sh reactos/build.sh
