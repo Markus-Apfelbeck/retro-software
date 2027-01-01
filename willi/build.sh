@@ -313,6 +313,17 @@ if command -v m68k-linux-gnu-gcc > /dev/null 2>&1 && command -v cargo > /dev/nul
   else
     echo "willi: the disk built is $built; not compared with amiga/images/$A500_DISK (its toolchain: $A500_GCC; $A500_AS)"
   fi
+  # the same engine without a screen, a UCI program for AmigaOS (headless/): a conversation on the host, moves, values and nodes as the C's and as
+  # the disk's program; and the published files byte for byte, under the toolchain of the disk's image
+  (cd headless/images && sha256sum --quiet -c SHA256SUMS) || { echo "willi: headless/images differs from its SHA256SUMS" >&2; exit 1; }
+  python3 -I -B headless/build.py --cc m68k-linux-gnu-gcc --out build-headless > build/headless.txt || { cat build/headless.txt; exit 1; }
+  python3 -B headless/talk.py --out build-headless
+  python3 -B headless/test.py --runner ../tools/m68k-run/target/release/m68k-run --dir build-headless --depth 3
+  python3 -B headless/same.py --runner ../tools/m68k-run/target/release/m68k-run --disk build-amiga/willi-m68k.elf --dir build-headless --depth 3
+  if [ "$(m68k-linux-gnu-gcc --version | head -1)" = "$A500_GCC" ] && [ "$(m68k-linux-gnu-as --version | head -1)" = "$A500_AS" ]; then
+    cmp build-headless/SHA256SUMS headless/images/SHA256SUMS || { echo "willi: the programs built are not those of headless/images" >&2; exit 1; }
+    echo "willi: the UCI programs for AmigaOS built are those of headless/images, byte for byte"
+  fi
   # CalcSim Chess X68000: the Human68k program, its floppy, and the same program on the 68000 model; the
   # engine of the Amiga 500's 2026.7 and 2026.9, so their two lines
   python3 -I -B x68000/build.py --cc m68k-linux-gnu-gcc --out build-x68000 > build/x68000.txt || { cat build/x68000.txt; exit 1; }

@@ -23,6 +23,12 @@ A release candidate, made and tested for the Amiga 500. The engine is called Wil
 - **Clocks a node:** 12,857 in middle games and 11,009 in end games (Willi IV.4 NN64: 11,157 and 9,676), on 60 positions.
 - **Matches:** **56.15 %** (+455 =213 -332) [53.4, 58.9] in 1,000 games, registered before the first game. Under these conditions Willi V was the stronger program: the whole 95 % interval, in brackets, is above 50 %. The games were played with the match disk (sha256 `56962bdf853795130f6be6d0c69da6c76afa65980a6e3f9532edd78a3305bb7e`). It is the same program byte for byte as the released disk (sha256 `747af3b2b9ff96cd0969cf7b85e4cbcad612baec1b7c46330141e4e0999ac504`), except for its name and the title picture that shows it, and the packing and the block checksums that follow from them. The match ran on the project's emulated Amiga 500 (Kickstart 1.3, 1 MB). Quirkafleeg played at its level of 15 seconds a move, CalcSim Chess at 15 seconds a move on average, one move at most 17.1 seconds by its own clock; by the match's clock CalcSim Chess took 14.23 seconds a move on average and 17.03 at most, Quirkafleeg 15.32 and 16.41. No opening books, no thinking on the opponent's time. The version was chosen after 800 practice games of two earlier builds against the same challenger, 400 each; they are not counted here. The result holds for this challenger and these conditions only.
 
+### Same nodes: CalcSim Chess Amiga UCI 27.1 alpha 1, 1 Jan 2027
+
+- **The engine without a screen** (`headless/`): a UCI program for AmigaOS and AROS that reads its input while it thinks. On 60 positions it finds the
+  moves, values and nodes of the disk's program. `uci/uci.c` and the search's look at the clock have this behind a switch
+  (`WILLI_READS_WHILE_THINKING`); every other program of the tree stays what it was.
+
 ## Willi IV.4 NN64, 27 Dec 2026, not released
 
 All of this is in 2027 RC1, too.

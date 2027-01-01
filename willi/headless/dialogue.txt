@@ -1,0 +1,110 @@
+# What a UCI front end may say to the engine, and what has to come back: headless/talk.py says it to the engine on the host, and a
+# small partner program did on an emulated Amiga. "> line": said. "< words": waits for a line that begins so; no other answer of that kind
+# may come before it. "~ n": n milliseconds pass. "@long": a position with 300 moves played.
+> uci
+< id name Willi
+< uciok
+> isready
+< readyok
+> ucinewgame
+> isready
+< readyok
+> position startpos moves e2e4 e7e5 g1f3
+> go depth 5
+< bestmove
+> go movetime 500
+< bestmove
+> go nodes 2000
+< bestmove
+> go wtime 30000 btime 30000 winc 1000 binc 1000
+< bestmove
+> go wtime 30000 btime 30000 movestogo 20
+< bestmove
+# not understood, an empty line, an option that is not there: nothing happens
+> nonsense 1 2 3
+>
+> setoption name Contempt value 5
+> setoption name Ponder value true
+> isready
+< readyok
+# an illegal move in the list: the position before it stands
+> position fen 7k/8/5KQ1/8/8/8/8/8 w - - 0 1 moves g6a1
+> go depth 3
+< bestmove g6g7
+# a FEN that is none: the start position
+> position fen what is this
+> go depth 3
+< bestmove
+# a promotion by the engine, and promotions in the list
+> position fen 8/P6k/8/8/8/8/8/K7 w - - 0 1
+> go depth 4
+< bestmove a7a8q
+> position fen 8/P6k/8/8/8/8/p7/7K w - - 0 1 moves a7a8n a2a1q h1h2
+> go depth 3
+< bestmove
+# castling and a capture en passant in the list
+> position startpos moves e2e4 a7a6 e4e5 d7d5 e5d6 g8f6 g1f3 e7d6 f1e2 f8e7 e1g1 e8g8
+> go depth 3
+< bestmove
+# no legal move
+> position fen 7k/6Q1/6K1/8/8/8/8/8 b - - 0 1
+> go depth 3
+< bestmove 0000
+@long
+> go depth 3
+< bestmove
+# stop, and a question while it thinks
+> position startpos
+> go infinite
+~ 300
+> isready
+< readyok
+> stop
+< bestmove
+> go infinite
+> stop
+< bestmove
+> stop
+> isready
+< readyok
+# a bare "go" ends with stop, too
+> go
+~ 200
+> stop
+< bestmove
+# a mate is found at once, but "infinite" holds the answer back
+> position fen 7k/8/5KQ1/8/8/8/8/8 w - - 0 1
+> go infinite
+~ 700
+> isready
+< readyok
+> stop
+< bestmove g6g7
+# thinking on the other side's time
+> position startpos moves d2d4 d7d5
+> go ponder wtime 30000 btime 30000
+~ 400
+> isready
+< readyok
+> ponderhit
+< bestmove
+> go ponder movetime 1000
+~ 300
+> stop
+< bestmove
+# a new position during a search ends it
+> go infinite
+~ 200
+> position startpos moves g1f3
+< bestmove
+> go depth 3
+< bestmove
+> setoption name Hash value 2
+> isready
+< readyok
+> go depth 4
+< bestmove
+# the end in the middle of a search
+> go infinite
+~ 200
+> quit

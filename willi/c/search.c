@@ -401,6 +401,9 @@ static long elapsed_ms(void)
 
 static void poll(void)
 {
+#ifdef WILLI_READS_WHILE_THINKING
+    uci_poll();                     /* uci/uci.c: what the other side has sent meanwhile */
+#endif
 #ifdef WILLI_CLOCKS
     if (T_CLK) {
         if (node_limit && work >= (double)node_limit * T_CLK)
