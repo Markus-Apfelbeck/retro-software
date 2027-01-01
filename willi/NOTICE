@@ -60,6 +60,9 @@ Willi, the 68k chess engine of the CalcSim project: notice on its parts and thei
    another program is among them. The network was tested against other chess programs. Its design
    and its code (c/net.c, m68k/gen/net000.py) are the project's own.
 
+   The weights of this network (c/net_weights.h) are also offered under CC BY 4.0 (networks/LICENSE in this
+   repository), as all networks here are.
+
    The networks of the earlier releases, Willi IV NN64 (2026.10) and Willi IV.1 NN64 (2026.11), are
    described in the NOTICE of their releases' tags.
 

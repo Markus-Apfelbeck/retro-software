@@ -11,6 +11,11 @@
  * Willi II's options at once, as c/config.h's profiles do at build time; "HashKB" sizes the
  * table in kilobytes, for a machine with less than a megabyte to give it.
  *
+ * With WILLI_READS_WHILE_THINKING (headless/, the program for AmigaOS) the search looks for input
+ * at each poll: "stop", "ponderhit", "isready" and "quit" are answered while it thinks, "go infinite"
+ * and "go ponder" keep their answer until they are told to give it. The host's part is uci.h's
+ * uci_take_line(), which never waits, and uci_wait_line(), which does. Other hosts keep the plain loop.
+ *
  * Our own code, MIT licence.
  */
 #include <signal.h>
@@ -183,8 +188,16 @@ static void set_position(Board *b, char *line)
             u32 m = parse_uci_move(b, tok);
             if (!m)
                 break;              /* an illegal move: keep the position before it */
+#ifdef WILLI_READS_WHILE_THINKING
+            if (b->ply >= MAX_HIST - MAX_PLY - 8) {
+                char fen[100];              /* after 888 moves: on from here, the repetitions before it forgotten */
+                get_fen(b, fen);
+                set_fen(b, fen);
+            }
+#else
             if (b->ply >= MAX_HIST - MAX_PLY - 8)
                 break;
+#endif
             make_move(b, m);
             tok = strtok(NULL, " \t\r\n");
         }
@@ -202,6 +215,59 @@ static long arg_long(const char *line, const char *key)
     }
     return -1;
 }
+
+#ifdef WILLI_READS_WHILE_THINKING
+static struct {
+    int searching;                  /* between "go" and "bestmove" */
+    int held;                       /* the answer waits for "stop" (infinite), or for that or "ponderhit" (ponder) */
+    int ponder;
+    long budget_ms, hard_at_ms;     /* the time of the move after "ponderhit"; when it is over, 0: no limit */
+    int quit;
+    char next[UCI_LINE];            /* a command that came too early: it ends the search and is done after it */
+} think_now;
+
+/* A line that came during a search. Anything that a GUI may send only to an engine at rest ends the search first. */
+static void heard(const char *line)
+{
+    if (strcmp(line, "isready") == 0) {
+        printf("readyok\n");
+        fflush(stdout);
+    } else if (strcmp(line, "ponderhit") == 0) {
+        if (think_now.ponder) {
+            think_now.ponder = think_now.held = 0;
+            if (think_now.budget_ms)
+                think_now.hard_at_ms = uci_clock_ms() + think_now.budget_ms;
+        }
+    } else if (strcmp(line, "stop") == 0) {
+        think_now.held = 0;
+        search_stop_request = 1;
+    } else if (strcmp(line, "quit") == 0) {
+        think_now.quit = 1;
+        think_now.held = 0;
+        search_stop_request = 1;
+    } else if (strncmp(line, "go", 2) == 0 || strncmp(line, "position", 8) == 0 || strcmp(line, "ucinewgame") == 0) {
+        strcpy(think_now.next, line);
+        think_now.held = 0;
+        search_stop_request = 1;
+    }
+}
+
+void uci_poll(void)
+{
+    static char line[UCI_LINE];
+    int got = 0;
+    if (!think_now.searching)
+        return;
+    while (!think_now.next[0] && !think_now.quit && (got = uci_take_line(line, sizeof line)) > 0)
+        heard(line);
+    if (got < 0) {                  /* the other side has gone, or CTRL-C */
+        think_now.quit = 1;
+        think_now.held = 0;
+    }
+    if (think_now.quit || (think_now.hard_at_ms && uci_clock_ms() >= think_now.hard_at_ms))
+        search_stop_request = 1;
+}
+#endif
 
 static void go(Board *b, const char *line)
 {
@@ -237,7 +303,29 @@ static void go(Board *b, const char *line)
     if (!lim.max_depth && !lim.max_nodes && !lim.movetime_ms && !lim.hard_ms)
         lim.max_depth = 64;         /* "go infinite" or a bare "go": a limit is needed */
 
+#ifdef WILLI_READS_WHILE_THINKING
+    think_now.ponder = strstr(line, " ponder") != NULL;
+    think_now.held = think_now.ponder || strstr(line, " infinite") != NULL;
+    think_now.budget_ms = think_now.hard_at_ms = 0;
+    if (think_now.ponder) {         /* the clock runs from "ponderhit" on */
+        think_now.budget_ms = lim.movetime_ms ? lim.movetime_ms : lim.soft_ms * 2;
+        lim.movetime_ms = lim.soft_ms = lim.hard_ms = 0;
+        if (!lim.max_depth && !lim.max_nodes)
+            lim.max_depth = 64;
+    }
+    think_now.searching = 1;
     think(b, &lim, &res);
+    while (think_now.held && !think_now.quit) {     /* a mate, or the last depth, before the word to answer */
+        static char late[UCI_LINE];
+        if (uci_wait_line(late, sizeof late) <= 0)
+            think_now.quit = 1;
+        else
+            heard(late);
+    }
+    think_now.searching = 0;
+#else
+    think(b, &lim, &res);
+#endif
 #ifdef WILLI_CLOCKS
     if (T_SHOW) {
         int i;
@@ -316,6 +404,64 @@ static void on_usr1(int sig)
     search_stop_request = 1;
 }
 
+#ifdef WILLI_READS_WHILE_THINKING
+/* "setoption name Hash": the largest table up to so many megabytes that the machine has room for. */
+static long hash_kb = WILLI_TT_KB;
+
+static void set_hash(long kb)
+{
+    long want = kb < 32 ? 32 : kb;
+    if (want == hash_kb)
+        return;                     /* clearing 64 MB again takes seconds */
+    tt_init_kb(32);                 /* the old table's memory first */
+    for (kb = want; kb > 32 && (!uci_room_for(kb) || tt_init_kb(kb) != 0); kb /= 2)
+        ;
+    if (kb <= 32 && tt_init_kb(kb = 32) != 0) {
+        printf("info string no memory for the smallest table\n");
+        exit(20);
+    }
+    hash_kb = kb;
+    if (kb < want)
+        printf("info string Hash: room for %ld KB, not for %ld\n", kb, want);
+}
+
+int uci_loop(void)
+{
+    static Board b;
+    static char line[UCI_LINE];
+    int searched = 0;               /* since the tables were last cleared */
+
+    set_fen(&b, START_FEN);
+    while (!think_now.quit) {
+        if (think_now.next[0]) {
+            strcpy(line, think_now.next);
+            think_now.next[0] = 0;
+        } else if (uci_wait_line(line, sizeof line) <= 0)
+            break;
+        if (strcmp(line, "uci") == 0) {
+            printf("id name %s\nid author the CalcSim project\n", ENGINE_NAME);
+            printf("option name Hash type spin default %d min 1 max %d\n", WILLI_TT_KB >= 1024 ? WILLI_TT_KB / 1024 : 1, UCI_HASH_MAX);
+            printf("option name Ponder type check default false\nuciok\n");
+        } else if (strcmp(line, "isready") == 0) {
+            printf("readyok\n");
+        } else if (strcmp(line, "ucinewgame") == 0) {
+            if (searched)
+                search_clear();
+            searched = 0;
+        } else if (strncmp(line, "setoption name Hash value ", 26) == 0) {
+            set_hash(atol(line + 26) * 1024);
+        } else if (strncmp(line, "position", 8) == 0) {
+            set_position(&b, line);
+        } else if (strncmp(line, "go", 2) == 0) {
+            searched = 1;
+            go(&b, line);
+        } else if (strcmp(line, "quit") == 0)
+            break;
+        fflush(stdout);
+    }
+    return 0;
+}
+#else
 int uci_loop(void)
 {
     static Board b;
@@ -374,3 +520,4 @@ int uci_loop(void)
     }
     return 0;
 }
+#endif

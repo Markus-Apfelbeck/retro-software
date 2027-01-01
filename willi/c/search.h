@@ -67,6 +67,9 @@ void search_set_profile(int profile);
 extern int search_profile;                   /* the last profile set (the build's at start) */
 
 void search_init(void);                      /* once at start */
+#ifdef WILLI_READS_WHILE_THINKING   /* a UCI program that hears "stop" (uci/uci.c) */
+void uci_poll(void);
+#endif
 extern volatile int search_stop_request;      /* set by a signal handler: stop at the next poll */
 void search_clear(void);                     /* new game: history, killers, table */
 void think(Board *b, const SearchLimits *lim, SearchResult *res);
