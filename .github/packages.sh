@@ -1,11 +1,13 @@
 #!/bin/sh
 # Installs Debian or Ubuntu packages for a job of verify.yml, as root:  packages.sh [apt option ...] package ...
-# A package server that stops answering would otherwise hold the step until its own time limit. So the list and the packages
-# are fetched and installed in tries of at most two minutes, at most four of them; a server gets 20 seconds to answer.
-# The output is shown only when a try fails. Four failed tries fail the job.
+# A slow package server would otherwise hold the step until its own time limit. So the list and the packages are fetched and
+# installed in tries of at most two minutes, at most four of them; a server gets 20 seconds to answer. What one try has fetched
+# the next one keeps. GitHub's Ubuntu asks a server in Azure first and names Ubuntu's own behind it: after a failed try the
+# first is taken off that list. The output is shown only when a try fails. Four failed tries fail the job.
 set -u
 tries=4
 seconds=115 # and 5 more before the try is ended by force
+mirrors=${MIRRORS:-/etc/apt/apt-mirrors.txt}
 log=$(mktemp)
 export DEBIAN_FRONTEND=noninteractive
 
@@ -25,6 +27,10 @@ while [ "$n" -le "$tries" ]; do
     *)       echo "try $n of $tries: failed with status $status; its last lines:" ;;
   esac
   tail -n 20 "$log"
+  if [ -f "$mirrors" ] && grep -q 'azure\.' "$mirrors" && grep '^http' "$mirrors" | grep -qv 'azure\.'; then
+    sed -i '/azure\./d' "$mirrors"
+    echo "from now on without the server in Azure; left:"; cat "$mirrors"
+  fi
   n=$((n + 1))
   [ "$n" -le "$tries" ] && sleep 5
 done
