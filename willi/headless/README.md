@@ -15,8 +15,7 @@ This is an **alpha**: it is tested in emulation only, and reports from real mach
 | `Willi_040` | 68040 and 68060 | the same | 1 MB |
 
 `Willi` and `Willi_040` are the same file, byte for byte. Front ends that keep two files for an engine, one of them with the ending `_040`, find both names.
-All three are written in the 68000's instructions: on the models of a 68020, 68030 and 68040 these routines are faster than the ones written for these
-processors, which do not know a network of this size yet.
+All three are written in the 68000's instructions. Routines made for the 68040 are in the making.
 
 - **No FPU is needed.** The build looks through the program and refuses an instruction of one.
 - **No library but dos.library** is opened, and no file.
